@@ -700,15 +700,14 @@ namespace TrOCR
 			{
 				var menuItems = new[]
 				{
-					new MenuItem("静默识别", traySilentOcrClick),
+					// 【传奇出海】精简托盘菜单
+					new MenuItem("文字识别", trayOcrClick),
 					new MenuItem("截图翻译", trayScreenshotTranslateClick),
 					new MenuItem("输入翻译", trayInputTranslateClick),
-					new MenuItem("监听翻译", trayClipListenTranslateClick),
 					new MenuItem("显示", trayShowClick),
-					new MenuItem("设置", tray_Set_Click),
-					new MenuItem("更新", tray_update_Click),
-					new MenuItem("帮助", tray_help_Click),
-					new MenuItem("重启", trayRestartClick), // 【新增】重启菜单项
+					new MenuItem("-"),
+					new MenuItem("设置", tray_SimpleSet_Click),
+					new MenuItem("重启", trayRestartClick),
 					new MenuItem("退出", trayExitClick)
 				};
 				minico.ContextMenu = new ContextMenu(menuItems);
@@ -4361,6 +4360,22 @@ namespace TrOCR
 					}
 				}
 				
+				// 【传奇出海】截图翻译：原位覆盖译文（仿有道），成功则直接结束，不弹文本窗口
+				if (isScreenshotTranslateMode && image_screen != null && IsPlainCaptureFlag(modeFlag)
+				    && IniHelper.GetValue("截图翻译", "原位覆盖") != "False")
+				{
+					if (TryStartInPlaceTranslate(image_screen, new Point(point.X, point.Y)))
+					{
+						isScreenshotTranslateMode = false;
+						StaticValue.IsCapture = false;
+						if (IniHelper.GetValue("快捷键", "翻译文本") != "请按下快捷键")
+						{
+							SetHotkey("None", "F9", IniHelper.GetValue("快捷键", "翻译文本"), 205);
+						}
+						return;
+					}
+				}
+
 				// 注册ESC键作为退出截图的热键
 				HelpWin32.RegisterHotKey(Handle, 222, HelpWin32.KeyModifiers.None, Keys.Escape);
 				
@@ -4981,7 +4996,7 @@ namespace TrOCR
 							bool floatError = false;
 							try
 							{
-								floatResult = await GetTranslationAsync(finalTextToShow);
+								floatResult = await GetTranslationAsync(finalTextToShow, null, GetChuanqiTargetLang());
 								floatError = string.IsNullOrEmpty(floatResult) || floatResult.Contains("]：");
 							}
 							catch (Exception ex)

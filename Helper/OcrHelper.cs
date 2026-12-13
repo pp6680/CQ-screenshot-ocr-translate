@@ -165,6 +165,85 @@ namespace TrOCR.Helper
             return "微信OCR识别超时(10秒)";
         }
 
+        /// <summary>【传奇出海】一行文字及其在截图中的位置</summary>
+        public class OcrLineBox
+        {
+            public string Text;
+            public RectangleF Rect;
+        }
+
+        /// <summary>
+        /// 【传奇出海】用微信OCR识别并返回每一行的文字和位置（用于原位覆盖翻译）。
+        /// 失败或无结果时返回空列表。
+        /// </summary>
+        public static List<OcrLineBox> WeChatLines(byte[] imageBytes, int timeoutMs = 10000)
+        {
+            var lines = new List<OcrLineBox>();
+            try
+            {
+                var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wco_data");
+                if (!Directory.Exists(path)) return lines;
+                var tcs = new TaskCompletionSource<List<OcrLineBox>>();
+                if (ocr == null)
+                {
+                    ocr = new ImageOcr(path);
+                }
+                ocr.Run(imageBytes, (p, result) =>
+                {
+                    try
+                    {
+                        var res = new List<OcrLineBox>();
+                        if (result == null || result.OcrResult == null || result.OcrResult.SingleResult == null)
+                        {
+                            tcs.TrySetResult(res);
+                            return;
+                        }
+                        var items = new List<OcrLineBox>();
+                        foreach (var item in result.OcrResult.SingleResult)
+                        {
+                            if (item == null || string.IsNullOrWhiteSpace(item.SingleStrUtf8)) continue;
+                            float l = (float)item.Left, t = (float)item.Top, r = (float)item.Right, b = (float)item.Bottom;
+                            items.Add(new OcrLineBox { Text = item.SingleStrUtf8.Trim(), Rect = RectangleF.FromLTRB(l, t, r, b) });
+                        }
+                        items.Sort((a, b2) => a.Rect.Top.CompareTo(b2.Rect.Top));
+                        // 同一水平线上、且水平距离较近的块合并为一行
+                        foreach (var it in items)
+                        {
+                            OcrLineBox target = null;
+                            foreach (var ln in res)
+                            {
+                                float cy1 = (ln.Rect.Top + ln.Rect.Bottom) / 2, cy2 = (it.Rect.Top + it.Rect.Bottom) / 2;
+                                float h = Math.Max(ln.Rect.Height, it.Rect.Height);
+                                float gap = it.Rect.Left > ln.Rect.Right ? it.Rect.Left - ln.Rect.Right : (ln.Rect.Left > it.Rect.Right ? ln.Rect.Left - it.Rect.Right : 0);
+                                if (Math.Abs(cy1 - cy2) < h / 2 && gap < h * 1.5f) { target = ln; break; }
+                            }
+                            if (target == null) res.Add(new OcrLineBox { Text = it.Text, Rect = it.Rect });
+                            else
+                            {
+                                bool after = it.Rect.Left >= target.Rect.Left;
+                                target.Text = after ? target.Text + " " + it.Text : it.Text + " " + target.Text;
+                                target.Rect = RectangleF.Union(target.Rect, it.Rect);
+                            }
+                        }
+                        tcs.TrySetResult(res);
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetException(ex);
+                    }
+                });
+                if (tcs.Task.Wait(timeoutMs) && tcs.Task.Result != null)
+                {
+                    lines = tcs.Task.Result;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("WeChatLines 失败: " + ex.Message);
+            }
+            return lines;
+        }
+
         public static async Task<string> Baimiao(byte[] imageBytes)
         {
         	try

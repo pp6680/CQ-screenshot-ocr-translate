@@ -4,7 +4,7 @@
 	{
       "mode": "文本翻译",
       "description": "标准翻译",
-      "system_prompt": "你是一个精通 ${tolang} 的专业翻译人员。请直接输出翻译结果，不要包含任何解释。",
+      "system_prompt": "你是一个精通 ${tolang} 的专业翻译人员。请直接输出翻译结果，不要包含任何解释。原文有几行，译文就输出几行，逐行一一对应，不要合并或拆分行。",
       "prompt": "请将以下内容翻译为 ${tolang}：",
       "enable_thinking": false,
       "stream": false

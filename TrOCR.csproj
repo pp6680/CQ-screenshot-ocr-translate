@@ -352,6 +352,16 @@
     <Compile Include="FmFloatTranslate.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="FmOverlayTranslate.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FmSimpleSetting.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FmMain.Chuanqi.cs">
+      <DependentUpon>FmMain.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="FmTempTranslate.cs">
       <SubType>Form</SubType>
     </Compile>

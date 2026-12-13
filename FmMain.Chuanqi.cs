@@ -1,0 +1,152 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using TrOCR.Helper;
+
+namespace TrOCR
+{
+    /// <summary>
+    /// 【传奇出海】新增功能：原位覆盖截图翻译、简洁设置、精简托盘菜单
+    /// </summary>
+    public partial class FmMain
+    {
+        private static readonly string[] SpecialCaptureFlags =
+        {
+            "贴图", "区域多选", "取色", "复制", "自动保存", "多区域自动保存", "保存", "高级截图", "百度", "拆分", "合并", "截图"
+        };
+
+        /// <summary>普通框选（不是贴图/保存/取色等工具栏按钮）</summary>
+        private bool IsPlainCaptureFlag(string flag)
+        {
+            return string.IsNullOrEmpty(flag) || !SpecialCaptureFlags.Contains(flag);
+        }
+
+        /// <summary>简洁设置里选的目标语言，"auto" 或空返回 null（沿用原有中英自动互译）</summary>
+        public static string GetChuanqiTargetLang()
+        {
+            var v = IniHelper.GetValue("简洁设置", "目标语言");
+            if (string.IsNullOrEmpty(v) || v == "发生错误" || v == "auto") return null;
+            return v;
+        }
+
+        private static bool LooksLikeTranslateError(string result)
+        {
+            if (string.IsNullOrWhiteSpace(result)) return true;
+            return result.Contains("]：") || result.StartsWith("错误：") || result.StartsWith("翻译接口调用出错")
+                   || result.StartsWith("翻译失败");
+        }
+
+        /// <summary>
+        /// 识别截图中每一行的位置，成功则在原位置弹出覆盖翻译窗口并开始翻译，返回 true；
+        /// 识别不到位置（如 x86 版没有微信OCR）返回 false，走原来的流程。
+        /// </summary>
+        private bool TryStartInPlaceTranslate(Image capture, Point location)
+        {
+            try
+            {
+                byte[] bytes = OcrHelper.ImgToBytes(capture);
+                List<OcrHelper.OcrLineBox> lines = OcrHelper.WeChatLines(bytes);
+                if (lines == null || lines.Count == 0) return false;
+
+                var overlay = new FmOverlayTranslate(capture, location, lines);
+                overlay.Show();
+                overlay.Activate();
+                RunOverlayTranslation(overlay);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("原位翻译失败，回退普通流程: " + ex.Message);
+                return false;
+            }
+        }
+
+        private async void RunOverlayTranslation(FmOverlayTranslate overlay)
+        {
+            string result;
+            try
+            {
+                result = await GetTranslationAsync(overlay.GetSourceText(), null, GetChuanqiTargetLang());
+            }
+            catch (Exception ex)
+            {
+                result = "翻译失败：" + ex.Message;
+            }
+            if (overlay.IsDisposed) return;
+            if (LooksLikeTranslateError(result))
+                overlay.SetError(string.IsNullOrWhiteSpace(result) ? "翻译失败：未返回结果，请在设置里检查翻译接口" : result);
+            else
+                overlay.SetTranslation(result);
+        }
+
+        private void trayOcrClick(object sender, EventArgs e)
+        {
+            isScreenshotTranslateMode = false;
+            isSilentMode = false;
+            MainOCRQuickScreenShots();
+        }
+
+        /// <summary>托盘“设置”：打开简洁设置；点“高级设置”则打开原版完整设置</summary>
+        public void tray_SimpleSet_Click(object sender, EventArgs e)
+        {
+            int[] ids = { 200, 205, 206, 235, 240, 250, 260 };
+            foreach (var id in ids) HelpWin32.UnregisterHotKey(Handle, id);
+
+            DialogResult dr;
+            using (var fm = new FmSimpleSetting())
+            {
+                fm.TopMost = true;
+                dr = fm.ShowDialog();
+            }
+
+            if (dr == DialogResult.Retry)
+            {
+                // 打开原版完整设置（它会自己处理热键）
+                tray_Set_Click(sender, e);
+                ReRegisterAllHotkeys();
+                return;
+            }
+
+            if (dr == DialogResult.OK)
+            {
+                try
+                {
+                    LoadCustomOpenAITransMenus();
+                    if (IniHelper.GetValue("配置", "翻译接口") == "CustomOpenAI")
+                    {
+                        Trans_foreach("CustomOpenAI");
+                    }
+                    else
+                    {
+                        StaticValue.Translate_Current_API = IniHelper.GetValue("配置", "翻译接口");
+                        Trans_foreach(StaticValue.Translate_Current_API);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("应用简洁设置失败: " + ex.Message);
+                }
+            }
+            ReRegisterAllHotkeys();
+        }
+
+        private void ReRegisterAllHotkeys()
+        {
+            var map = new[]
+            {
+                Tuple.Create("文字识别", 200), Tuple.Create("翻译文本", 205), Tuple.Create("记录界面", 206),
+                Tuple.Create("识别界面", 235), Tuple.Create("输入翻译", 240), Tuple.Create("静默识别", 250),
+                Tuple.Create("截图翻译", 260)
+            };
+            foreach (var m in map)
+            {
+                HelpWin32.UnregisterHotKey(Handle, m.Item2);
+                var v = IniHelper.GetValue("快捷键", m.Item1);
+                if (string.IsNullOrWhiteSpace(v) || v == "请按下快捷键" || v == "发生错误") continue;
+                try { SetHotkey("None", "", v, m.Item2); } catch { }
+            }
+        }
+    }
+}
