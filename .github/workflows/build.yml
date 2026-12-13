@@ -14,6 +14,8 @@ on:
   # watch:
   #   types: [started]
   #手动触发按钮
+  push:
+    tags: [ '*' ]
   workflow_dispatch:
     # <--- 新增：为手动运行添加输入框，以支持手动运行 action 创建发行版(草稿) ---
     inputs:
@@ -150,8 +152,8 @@ jobs:
         # 使用 7z (预装在 ubuntu-latest) 来创建 zip 包
         run: |
           # <--- 修改：使用新的环境变量来命名 .zip ---
-          7z a -tzip TrOCR_${{ env.RELEASE_TAG }}_x86.zip ./TrOCR-Release-x86/*
-          7z a -tzip TrOCR_${{ env.RELEASE_TAG }}_x64.zip ./TrOCR-Release-x64/*
+          7z a -tzip ChuanqiOCR_${{ env.RELEASE_TAG }}_x86.zip ./TrOCR-Release-x86/*
+          7z a -tzip ChuanqiOCR_${{ env.RELEASE_TAG }}_x64.zip ./TrOCR-Release-x64/*
 
       #     # <--- 关键的新增步骤，方案一 ---
       # - name: Create and Push Git Tag (if manual)

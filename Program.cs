@@ -628,7 +628,7 @@ namespace TrOCR
                 IniHelper.SetValue("快捷键", "识别界面", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "静默识别", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "输入翻译", "请按下快捷键");
-                IniHelper.SetValue("快捷键", "截图翻译", "请按下快捷键");
+                IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
                 IniHelper.SetValue("密钥_百度", "secret_id", "YsZKG1wha34PlDOPYaIrIIKO");
                 IniHelper.SetValue("密钥_百度", "secret_key", "HPRZtdOHrdnnETVsZM2Nx7vbDkMfxrkD");
                 IniHelper.SetValue("代理", "代理类型", "系统代理");
@@ -637,10 +637,10 @@ namespace TrOCR
                 IniHelper.SetValue("代理", "需要密码", "False");
                 IniHelper.SetValue("代理", "服务器账号", "");
                 IniHelper.SetValue("代理", "服务器密码", "");
-                IniHelper.SetValue("更新", "检测更新", "True");
+                IniHelper.SetValue("更新", "检测更新", "False");
                 IniHelper.SetValue("更新", "更新间隔", "True");
                 IniHelper.SetValue("更新", "间隔时间", "24");
-                IniHelper.SetValue("更新", "更新地址", "https://github.com/Topkill/tianruoocr/releases");
+                IniHelper.SetValue("更新", "更新地址", "https://github.com/pp6680/tianruoocr/releases");
                 IniHelper.SetValue("更新", "CheckPreRelease","False");
                 IniHelper.SetValue("截图音效", "自动保存", "True");
                 IniHelper.SetValue("截图音效", "音效路径", "Data\\screenshot.wav");
@@ -753,7 +753,7 @@ namespace TrOCR
             }
             if (IniHelper.GetValue("快捷键", "截图翻译") == "发生错误")
             {
-                IniHelper.SetValue("快捷键", "截图翻译", "请按下快捷键");
+                IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
             }
 
 
@@ -804,7 +804,7 @@ namespace TrOCR
 
             if (IniHelper.GetValue("更新", "检测更新") == "发生错误")
             {
-                IniHelper.SetValue("更新", "检测更新", "True");
+                IniHelper.SetValue("更新", "检测更新", "False");
             }
 
             if (IniHelper.GetValue("更新", "更新间隔") == "发生错误")
@@ -819,7 +819,7 @@ namespace TrOCR
 
             if (IniHelper.GetValue("更新", "更新地址") == "发生错误")
             {
-                IniHelper.SetValue("更新", "更新地址", "https://github.com/Topkill/tianruoocr/releases");
+                IniHelper.SetValue("更新", "更新地址", "https://github.com/pp6680/tianruoocr/releases");
             }
             if (IniHelper.GetValue("更新", "CheckPreRelease") == "发生错误")
             {

@@ -180,7 +180,7 @@ namespace TrOCR
 			this.minico.BalloonTipText = "最小化到任务栏";
 			this.minico.BalloonTipTitle = "提示";
 			this.minico.Icon = (global::System.Drawing.Icon)componentResourceManager.GetObject("minico.Icon");
-			this.minico.Text = "双击开始截图识别";
+			this.minico.Text = "传奇出海OCR翻译 - 双击截图识别";
 			this.minico.Visible = true;
 			// this.minico.MouseDoubleClick += new global::System.Windows.Forms.MouseEventHandler(this.tray_double_Click);
 			// this.minico.Click += new System.EventHandler(this.tray_SingleClick_StartTimer);

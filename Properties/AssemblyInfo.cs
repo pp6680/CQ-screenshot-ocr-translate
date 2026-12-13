@@ -12,10 +12,10 @@ using System.Security.Permissions;
 [assembly: AssemblyConfiguration("")]
 [assembly: ComVisible(false)]
 [assembly: AssemblyCopyright("Copyright © Microsoft 2022")]
-[assembly: AssemblyProduct("天若OCR文字识别")]
+[assembly: AssemblyProduct("传奇出海OCR翻译")]
 [assembly: AssemblyCompany("Github")]
 [assembly: Guid("b42ca6f6-3a1a-44b5-9993-eab600012397")]
-[assembly: AssemblyTitle("天若OCR文字识别v6")]
+[assembly: AssemblyTitle("传奇出海OCR翻译")]
 [assembly: AssemblyDescription("topkill")]
 [assembly: CompilationRelaxations(8)]
 // 2. AssemblyFileVersion: 供 Windows 文件系统使用

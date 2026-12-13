@@ -1,0 +1,22 @@
+[
+  {
+    "Id": "openrouter-gemma-4-31b-free",
+    "Name": "OpenRouter-Gemma31B(免费)",
+    "ApiUrl": "https://openrouter.ai/api/v1/chat/completions",
+    "ApiKey": "",
+    "ModelName": "google/gemma-4-31b-it:free",
+    "ModelConfigPath": "Data\\modes\\TranslateModes.json",
+    "Source": "auto detect",
+    "Target": "自动判断"
+  },
+  {
+    "Id": "openrouter-gemma-4-26b-free",
+    "Name": "OpenRouter-Gemma26B(免费备用)",
+    "ApiUrl": "https://openrouter.ai/api/v1/chat/completions",
+    "ApiKey": "",
+    "ModelName": "google/gemma-4-26b-a4b-it:free",
+    "ModelConfigPath": "Data\\modes\\TranslateModes.json",
+    "Source": "auto detect",
+    "Target": "自动判断"
+  }
+]

@@ -11,12 +11,12 @@
     <OutputType>WinExe</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>TrOCR</RootNamespace>
-    <AssemblyName>天若OCR文字识别</AssemblyName>
+    <AssemblyName>传奇出海OCR翻译</AssemblyName>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <LangVersion>9.0</LangVersion>
-    <ApplicationIcon>天若OCR文字识别.ico</ApplicationIcon>
+    <ApplicationIcon>传奇出海.ico</ApplicationIcon>
     <StartupObject>TrOCR.Program</StartupObject>
     <PublishUrl>publish\</PublishUrl>
     <Install>true</Install>
@@ -349,6 +349,9 @@
     <Compile Include="FmSetting.Designer.cs">
       <DependentUpon>FmSetting.cs</DependentUpon>
     </Compile>
+    <Compile Include="FmFloatTranslate.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="FmTempTranslate.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -560,12 +563,13 @@ IF EXIST "$(TargetDir)PaddleOCR_data" ( RD /S /Q "$(TargetDir)PaddleOCR_data" )
 if not exist "$(TargetDir)Data\modes" mkdir "$(TargetDir)Data\modes"
 copy /Y "$(ProjectDir)docs\modeconfigs\OCRModes.json" "$(TargetDir)Data\modes\"
 copy /Y "$(ProjectDir)docs\modeconfigs\TranslateModes.json" "$(TargetDir)Data\modes\"
+if not exist "$(TargetDir)Data\CustomOpenAITransProviders.json" copy /Y "$(ProjectDir)docs\modeconfigs\CustomOpenAITransProviders.json" "$(TargetDir)Data\"
 
 if not exist "$(TargetDir)lib" mkdir "$(TargetDir)lib"
 move "$(TargetDir)*.dll" "$(TargetDir)lib\"
 move /Y "$(TargetDir)*.pdb" "$(TargetDir)lib\"
 move /Y "$(TargetDir)*.xml" "$(TargetDir)lib\"
-move /Y "$(TargetDir)lib\天若OCR文字识别.pdb" "$(TargetDir)"
+move /Y "$(TargetDir)lib\传奇出海OCR翻译.pdb" "$(TargetDir)"
 if /I "$(PlatformName)" == "x64" (
 move /Y "$(TargetDir)lib\Sdcb.*.dll" "$(TargetDir)"
 move /Y "$(TargetDir)lib\Sdcb.*.xml" "$(TargetDir)"

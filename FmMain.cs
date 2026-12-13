@@ -4969,8 +4969,32 @@ namespace TrOCR
 
 					if (success)
 					{
+						// 【传奇出海】仿有道：默认在选区旁弹出浮窗显示译文（config.ini [截图翻译] 浮窗显示=False 可关闭）
+						if (IniHelper.GetValue("截图翻译", "浮窗显示") != "False")
+						{
+							this.Hide();
+							var anchor = Cursor.Position;
+							var floatForm = new FmFloatTranslate(finalTextToShow, anchor);
+							floatForm.Show();
+							floatForm.Activate();
+							string floatResult = null;
+							bool floatError = false;
+							try
+							{
+								floatResult = await GetTranslationAsync(finalTextToShow);
+								floatError = string.IsNullOrEmpty(floatResult) || floatResult.Contains("]：");
+							}
+							catch (Exception ex)
+							{
+								floatResult = "翻译失败：" + ex.Message;
+								floatError = true;
+							}
+							if (string.IsNullOrEmpty(floatResult)) floatResult = "翻译失败：未返回结果，请检查翻译接口设置";
+							floatForm.SetTranslation(floatResult, floatError);
+							isScreenshotTranslateMode = false;
+						}
 						// 根据“不显示窗口”的设置决定走哪个流程
-						if (StaticValue.NoWindowScreenshotTranslation)
+						else if (StaticValue.NoWindowScreenshotTranslation)
 						{
 							// 【流程 A：不显示窗口，直接复制（真·静默翻译）】
 							this.Hide();
@@ -5869,7 +5893,7 @@ namespace TrOCR
                     ai_menu.Text = "AI√";
                     break;
                 case "从左向右" when !File.Exists("cvextern.dll"):
-					MessageBox.Show("请从蓝奏网盘中下载cvextern.dll大小约25m，点击确定自动弹出网页。\r\n将下载后的文件与 天若OCR文字识别.exe 这个文件放在一起。");
+					MessageBox.Show("请从蓝奏网盘中下载cvextern.dll大小约25m，点击确定自动弹出网页。\r\n将下载后的文件与 传奇出海OCR翻译.exe 这个文件放在一起。");
 					Process.Start("https://www.lanzous.com/i1ab3vg");
 					break;
 				case "从左向右":
@@ -5879,7 +5903,7 @@ namespace TrOCR
 					left_right.Text = "从左向右√";
 					break;
 				case "从右向左" when !File.Exists("cvextern.dll"):
-					MessageBox.Show("请从蓝奏网盘中下载cvextern.dll大小约25m，点击确定自动弹出网页。\r\n将下载后的文件与 天若OCR文字识别.exe 这个文件放在一起。");
+					MessageBox.Show("请从蓝奏网盘中下载cvextern.dll大小约25m，点击确定自动弹出网页。\r\n将下载后的文件与 传奇出海OCR翻译.exe 这个文件放在一起。");
 					Process.Start("https://www.lanzous.com/i1ab3vg");
 					return;
 				case "从右向左":
