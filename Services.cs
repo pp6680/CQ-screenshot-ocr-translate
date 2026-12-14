@@ -177,7 +177,7 @@ namespace CQApp
                 var psi = new ProcessStartInfo
                 {
                     FileName = exe,
-                    Arguments = "\"" + temp + "\" stdout --tessdata-dir \"" + tessdata + "\" -l chi_sim+eng+por --psm 6 tsv",
+                    Arguments = "\"" + temp + "\" stdout --tessdata-dir \"" + tessdata + "\" -l chi_sim+eng+por --psm 6 -c tessedit_create_tsv=1",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -187,8 +187,12 @@ namespace CQApp
                 using (var proc = Process.Start(psi))
                 {
                     var output = proc.StandardOutput.ReadToEnd();
+                    var error = proc.StandardError.ReadToEnd();
                     proc.WaitForExit(60000);
-                    return ParseTsv(output);
+                    var lines = ParseTsv(output);
+                    if (lines.Count == 0 && !string.IsNullOrWhiteSpace(error))
+                        throw new Exception("内置引擎无结果：" + error.Trim());
+                    return lines;
                 }
             }
             finally { try { File.Delete(temp); } catch { } }
