@@ -2,97 +2,45 @@ name: SelfTest (Windows)
 
 on:
   push:
-    branches:
-      - 'test/**'
+    branches: ["test/**"]
   workflow_dispatch:
 
 jobs:
-  selftest:
+  build-and-selftest:
     runs-on: windows-latest
-    timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Setup NuGet
-        uses: NuGet/setup-nuget@v2
-
-      - name: Restore packages
-        run: nuget restore TrOCR.sln
-
-      - name: Build x64 Release
-        run: msbuild TrOCR.sln /p:Configuration=Release /p:Platform=x64
-
-      - name: Prepare WeChat OCR plugin path
+      - uses: actions/checkout@v4
+      - name: Build Release
         shell: pwsh
         run: |
-          $dst = Join-Path $env:APPDATA "Tencent\WeChat\XPlugin\Plugins\WeChatOCR"
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item "bin\x64\Release\wco_data\*" $dst -Recurse -Force
-          $ver = Join-Path $dst "1.0.0"
-          New-Item -ItemType Directory -Force $ver | Out-Null
-          Copy-Item "bin\x64\Release\wco_data\*" $ver -Recurse -Force
-          Get-ChildItem $dst -Recurse | Select-Object FullName
-
+          dotnet build CQApp.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
       - name: Run self test
         shell: pwsh
         run: |
-          $exe = "bin\x64\Release\传奇出海OCR翻译.exe"
-          if (-not (Test-Path $exe)) { throw "exe not found: $exe" }
-          $out = Join-Path $PWD "selftest-out"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=$out" -WorkingDirectory "bin\x64\Release" -PassThru
-          if (-not $p.WaitForExit(240000)) {
-            $p.Kill()
-            if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
-            throw "selftest timed out after 240s"
-          }
+          $exe = "bin/Release/net48/CQ截图识别翻译三合一.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=selftest-out" -Wait -PassThru
+          Get-Content selftest-out/selftest-results.txt
           Write-Host "exit code: $($p.ExitCode)"
-          if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
           if ($p.ExitCode -ne 0) { throw "selftest failed with exit code $($p.ExitCode)" }
-
-      - name: Diagnostics
-        if: always()
+      - name: Package
         shell: pwsh
         run: |
-          Write-Host "=== bin output ==="
-          Get-ChildItem "bin\x64\Release" | Select-Object Name, Length | Format-Table -AutoSize
-          foreach ($f in @("bin\x64\Release\Data\error.log","bin\x64\Release\Data\debug_log.txt","selftest-out\selftest-results.txt")) {
-            Write-Host "=== $f ==="
-            if (Test-Path $f) { Get-Content $f -Tail 60 } else { Write-Host "(not found)" }
-          }
-
-      - name: Package Windows build
-        if: success()
-        shell: pwsh
-        run: |
-          $src = "bin\x64\Release"
-          Remove-Item "$src\Data\config.ini" -ErrorAction SilentlyContinue
-          Remove-Item "$src\Data\error.log" -ErrorAction SilentlyContinue
-          Remove-Item "$src\Data\debug_log.txt" -ErrorAction SilentlyContinue
-          Remove-Item "$src\传奇出海OCR翻译.pdb" -ErrorAction SilentlyContinue
-          $zip = "传奇出海OCR翻译-三功能版-已验证.zip"
-          Compress-Archive -Path "$src\*" -DestinationPath $zip -Force
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-          Write-Host "PACKAGE $zip size=$((Get-Item $zip).Length) sha256=$hash"
-
-      - name: Upload Windows build package
-        if: success()
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item "bin/Release/net48/CQ截图识别翻译三合一.exe" package/
+          Copy-Item "bin/Release/net48/CQ截图识别翻译三合一.exe.config" package/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path package/* -DestinationPath "CQ截图识别翻译三合一.zip" -Force
+          $f = Get-Item "CQ截图识别翻译三合一.zip"
+          $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+          Write-Host "PACKAGE $($f.Name) size=$($f.Length) sha256=$h"
+      - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: chuanqi-ocr-verified-package
-          path: 传奇出海OCR翻译-三功能版-已验证.zip
-          if-no-files-found: error
-
+          name: cq-package
+          path: CQ截图识别翻译三合一.zip
       - name: Upload self test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: selftest-out
           path: selftest-out
-          if-no-files-found: warn

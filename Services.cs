@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Windows.Foundation;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using Windows.Storage.Streams;
+
+namespace CQApp
+{
+    public class AppConfig
+    {
+        public string ScreenshotHotkey = "F1";
+        public string OcrHotkey = "F4";
+        public string TranslateHotkey = "Ctrl+Alt+D";
+        public string TargetLang = "zh-CN";
+        public bool AutoStart = false;
+
+        private static string FilePath
+        {
+            get
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CQ截图识别翻译三合一");
+                Directory.CreateDirectory(dir);
+                return Path.Combine(dir, "config.txt");
+            }
+        }
+
+        public static AppConfig Load()
+        {
+            var c = new AppConfig();
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    foreach (var line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                    {
+                        var i = line.IndexOf('=');
+                        if (i <= 0) continue;
+                        var k = line.Substring(0, i).Trim();
+                        var v = line.Substring(i + 1).Trim();
+                        if (k == "ScreenshotHotkey" && v.Length > 0) c.ScreenshotHotkey = v;
+                        else if (k == "OcrHotkey" && v.Length > 0) c.OcrHotkey = v;
+                        else if (k == "TranslateHotkey" && v.Length > 0) c.TranslateHotkey = v;
+                        else if (k == "TargetLang" && v.Length > 0) c.TargetLang = v;
+                        else if (k == "AutoStart") c.AutoStart = v == "1";
+                    }
+                }
+            }
+            catch { }
+            return c;
+        }
+
+        public void Save()
+        {
+            var lines = new[]
+            {
+                "ScreenshotHotkey=" + ScreenshotHotkey,
+                "OcrHotkey=" + OcrHotkey,
+                "TranslateHotkey=" + TranslateHotkey,
+                "TargetLang=" + TargetLang,
+                "AutoStart=" + (AutoStart ? "1" : "0")
+            };
+            File.WriteAllLines(FilePath, lines, Encoding.UTF8);
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (AutoStart) key.SetValue("CQ截图识别翻译三合一", "\"" + Application.ExecutablePath + "\"");
+                    else key.DeleteValue("CQ截图识别翻译三合一", false);
+                }
+            }
+            catch { }
+        }
+    }
+
+    public static class HotkeyHelper
+    {
+        [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+        [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        public static bool TryParse(string text, out uint modifiers, out uint vk)
+        {
+            modifiers = 0; vk = 0;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            foreach (var raw in text.Split('+'))
+            {
+                var part = raw.Trim();
+                if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || part.Equals("Control", StringComparison.OrdinalIgnoreCase)) modifiers |= 0x0002;
+                else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase)) modifiers |= 0x0001;
+                else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase)) modifiers |= 0x0004;
+                else if (part.Equals("Win", StringComparison.OrdinalIgnoreCase)) modifiers |= 0x0008;
+                else
+                {
+                    Keys key;
+                    if (!Enum.TryParse(part, true, out key)) return false;
+                    vk = (uint)key;
+                }
+            }
+            return vk != 0;
+        }
+
+        public static string Format(Keys keyData)
+        {
+            var parts = new List<string>();
+            if ((keyData & Keys.Control) == Keys.Control) parts.Add("Ctrl");
+            if ((keyData & Keys.Alt) == Keys.Alt) parts.Add("Alt");
+            if ((keyData & Keys.Shift) == Keys.Shift) parts.Add("Shift");
+            var key = keyData & Keys.KeyCode;
+            if (key == Keys.None || key == Keys.ControlKey || key == Keys.Menu || key == Keys.ShiftKey) return string.Join("+", parts);
+            parts.Add(key.ToString());
+            return string.Join("+", parts);
+        }
+
+        public static bool Register(IntPtr handle, int id, string text)
+        {
+            UnregisterHotKey(handle, id);
+            uint mod, vk;
+            if (!TryParse(text, out mod, out vk)) return false;
+            return RegisterHotKey(handle, id, mod | 0x4000, vk);
+        }
+
+        public static void Unregister(IntPtr handle, int id) { UnregisterHotKey(handle, id); }
+    }
+
+    public class OcrLine
+    {
+        public string Text;
+        public RectangleF Rect;
+    }
+
+    public static class OcrService
+    {
+        private static Task<T> ToTask<T>(IAsyncOperation<T> op)
+        {
+            var tcs = new TaskCompletionSource<T>();
+            op.Completed = (o, status) =>
+            {
+                if (status == AsyncStatus.Completed) tcs.TrySetResult(o.GetResults());
+                else if (status == AsyncStatus.Canceled) tcs.TrySetCanceled();
+                else tcs.TrySetException(new Exception("Windows OCR 操作失败"));
+            };
+            return tcs.Task;
+        }
+
+        public static async Task<List<OcrLine>> RecognizeAsync(Bitmap image)
+        {
+            var bitmap = await ToSoftwareBitmapAsync(image);
+            var engines = new List<OcrEngine>();
+            foreach (var tag in new[] { "zh-Hans-CN", "pt-BR", "en-US", "ja", "ko" })
+            {
+                try
+                {
+                    var lang = new Language(tag);
+                    if (OcrEngine.IsLanguageSupported(lang))
+                    {
+                        var e = OcrEngine.TryCreateFromLanguage(lang);
+                        if (e != null) engines.Add(e);
+                    }
+                }
+                catch { }
+            }
+            if (engines.Count == 0)
+            {
+                var e = OcrEngine.TryCreateFromUserProfileLanguages();
+                if (e != null) engines.Add(e);
+            }
+            List<OcrLine> best = new List<OcrLine>();
+            int bestScore = -1;
+            foreach (var engine in engines)
+            {
+                var result = await ToTask(engine.RecognizeAsync(bitmap));
+                var lines = new List<OcrLine>();
+                int score = 0;
+                foreach (var line in result.Lines)
+                {
+                    float x = float.MaxValue, y = float.MaxValue, r = 0, b = 0;
+                    foreach (var word in line.Words)
+                    {
+                        var rect = word.BoundingRect;
+                        x = Math.Min(x, (float)rect.X); y = Math.Min(y, (float)rect.Y);
+                        r = Math.Max(r, (float)(rect.X + rect.Width)); b = Math.Max(b, (float)(rect.Y + rect.Height));
+                    }
+                    if (x == float.MaxValue) continue;
+                    lines.Add(new OcrLine { Text = line.Text, Rect = new RectangleF(x, y, r - x, b - y) });
+                    score += line.Text.Length;
+                }
+                if (score > bestScore) { bestScore = score; best = lines; }
+                if (bestScore > 0 && engines.Count > 1)
+                {
+                    // 已有结果时仍比较其他语言，取文字最多的一组
+                }
+            }
+            return best;
+        }
+
+        private static async Task<SoftwareBitmap> ToSoftwareBitmapAsync(Bitmap image)
+        {
+            using (var ms = new MemoryStream())
+            {
+                image.Save(ms, ImageFormat.Png);
+                var stream = new InMemoryRandomAccessStream();
+                using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
+                {
+                    writer.WriteBytes(ms.ToArray());
+                    await ToTask(writer.StoreAsync());
+                    await ToTask(writer.FlushAsync());
+                    writer.DetachStream();
+                }
+                stream.Seek(0);
+                var decoder = await ToTask(BitmapDecoder.CreateAsync(stream));
+                return await ToTask(decoder.GetSoftwareBitmapAsync());
+            }
+        }
+    }
+
+    public static class TranslateService
+    {
+        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+
+        static TranslateService()
+        {
+            Http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+        }
+
+        public static async Task<string> TranslateAsync(string text, string targetLang)
+        {
+            try
+            {
+                var r = await GoogleAsync(text, targetLang);
+                if (!string.IsNullOrWhiteSpace(r)) return r;
+            }
+            catch { }
+            return await BingAsync(text, targetLang);
+        }
+
+        private static async Task<string> GoogleAsync(string text, string targetLang)
+        {
+            var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
+                + Uri.EscapeDataString(targetLang) + "&dt=t&q=" + Uri.EscapeDataString(text);
+            var json = await Http.GetStringAsync(url);
+            var sb = new StringBuilder();
+            foreach (Match m in Regex.Matches(json, "\\[\"((?:[^\"\\\\]|\\\\.)*)\",\"(?:[^\"\\\\]|\\\\.)*\""))
+            {
+                sb.Append(Regex.Unescape(m.Groups[1].Value));
+            }
+            return sb.ToString();
+        }
+
+        private static async Task<string> BingAsync(string text, string targetLang)
+        {
+            var to = targetLang == "zh-CN" ? "zh-Hans" : targetLang == "zh-TW" ? "zh-Hant" : targetLang;
+            var token = await Http.GetStringAsync("https://edge.microsoft.com/translate/auth");
+            var body = "[{\"Text\":" + ToJsonString(text) + "}]";
+            using (var req = new HttpRequestMessage(HttpMethod.Post,
+                "https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to=" + Uri.EscapeDataString(to)))
+            {
+                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token.Trim());
+                req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                var resp = await Http.SendAsync(req);
+                var json = await resp.Content.ReadAsStringAsync();
+                var m = Regex.Match(json, "\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+                if (m.Success) return Regex.Unescape(m.Groups[1].Value);
+                throw new Exception("必应翻译无结果");
+            }
+        }
+
+        private static string ToJsonString(string s)
+        {
+            return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
+        }
+    }
+}
