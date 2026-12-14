@@ -80,7 +80,7 @@ namespace CQApp
 
             _tray = new NotifyIcon
             {
-                Icon = SystemIcons.Application,
+                Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
                 Text = "CQ截图识别翻译三合一",
                 ContextMenuStrip = menu,
                 Visible = true
