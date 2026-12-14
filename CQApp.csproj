@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net48</TargetFramework>
+    <TargetFramework>net472</TargetFramework>
     <AssemblyName>CQ截图识别翻译三合一</AssemblyName>
     <RootNamespace>CQApp</RootNamespace>
     <LangVersion>7.3</LangVersion>
