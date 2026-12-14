@@ -2,8 +2,11 @@ name: SelfTest (Windows)
 
 on:
   push:
-    branches: ["test/**"]
+    branches: ["test/**", "main"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-selftest:
@@ -61,3 +64,10 @@ jobs:
         with:
           name: selftest-out
           path: selftest-out
+      - name: Publish release package
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" "CQ截图识别翻译三合一.zip" --title "CQ截图识别翻译三合一 build-${{ github.run_number }}" --notes "Windows 自测 11/11 通过" --target main
