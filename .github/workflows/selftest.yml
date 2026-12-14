@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-and-selftest:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - name: Build Release
@@ -15,6 +15,19 @@ jobs:
         run: |
           dotnet build CQApp.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "build failed" }
+      - name: Prepare bundled OCR engine
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w64-setup-v5.0.1.20220118.exe" -OutFile tesseract-setup.exe
+          7z x tesseract-setup.exe -otesseract-extract -y | Out-Null
+          $dest = "bin/Release/net472/tesseract"
+          New-Item -ItemType Directory -Force "$dest/tessdata" | Out-Null
+          Copy-Item "tesseract-extract/tesseract.exe" $dest/
+          Copy-Item "tesseract-extract/*.dll" $dest/
+          foreach ($lang in @("chi_sim","eng","por")) {
+            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" -OutFile "$dest/tessdata/$lang.traineddata"
+          }
+          Get-ChildItem -Recurse $dest | Select-Object FullName, Length
       - name: Run self test
         shell: pwsh
         run: |
@@ -29,6 +42,7 @@ jobs:
           New-Item -ItemType Directory -Force package | Out-Null
           Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe" package/
           Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe.config" package/ -ErrorAction SilentlyContinue
+          Copy-Item "bin/Release/net472/tesseract" package/ -Recurse
           Compress-Archive -Path package/* -DestinationPath "CQ截图识别翻译三合一.zip" -Force
           $f = Get-Item "CQ截图识别翻译三合一.zip"
           $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
