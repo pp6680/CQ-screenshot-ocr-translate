@@ -39,10 +39,17 @@ private static void Log(string line)
 {
 Lines.Add(line);
 Console.WriteLine(line);
+try
+{
+if (_outDir != null)
+File.AppendAllText(Path.Combine(_outDir, "selftest-results.txt"), line + "\r\n", Encoding.UTF8);
+}
+catch { }
 }
 
 private static void Check(string name, Func<string> body)
 {
+Log("RUN " + name);
 try
 {
 var detail = body()?? "";
@@ -124,6 +131,15 @@ foreach (var a in args)
 if (a.StartsWith("--selftest-out=")) _outDir = a.Substring("--selftest-out=".Length);
 }
 Directory.CreateDirectory(_outDir);
+try { File.Delete(Path.Combine(_outDir, "selftest-results.txt")); } catch { }
+var watchdog = new Thread(() =>
+{
+Thread.Sleep(150000);
+Log("FAIL watchdog | 自测超过 150 秒未结束，强制退出（看最后一条 RUN 卡在哪一项）");
+Environment.Exit(2);
+});
+watchdog.IsBackground = true;
+watchdog.Start();
 Log("SELFTEST START " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
 Log("OS: " + Environment.OSVersion + " 64bitProcess=" + Environment.Is64BitProcess
 + " Screen=" + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height);
@@ -310,26 +326,36 @@ target.Activate();
 Pump(800);
 SaveDesktop("before-capture.png");
 
-main.SelfTestStartScreenshot();
-Pump(1200);
+var dragThread = new Thread(() =>
+{
+try
+{
+Thread.Sleep(1500);
 SaveDesktop("capture-overlay.png");
-
 SetCursorPos(140, 160);
-Pump(300);
+Thread.Sleep(300);
 mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, IntPtr.Zero);
 for (var i = 1; i <= 10; i++)
 {
 SetCursorPos(140 + i * 52, 160 + i * 22);
-Pump(60);
+Thread.Sleep(80);
 }
 mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, IntPtr.Zero);
-Pump(800);
+Thread.Sleep(1000);
 SaveDesktop("capture-selected.png");
-
 SendKeys.SendWait("{ENTER}");
-Pump(1500);
+Thread.Sleep(500);
 SaveDesktop("capture-confirmed.png");
-
+}
+catch (Exception ex)
+{
+Log("WARN 拖拽模拟线程异常: " + ex.Message);
+}
+});
+dragThread.IsBackground = true;
+dragThread.Start();
+main.SelfTestStartScreenshot();
+Pump(1500);
 var has = Clipboard.ContainsImage();
 var size = has && Clipboard.GetImage()!= null
 ? Clipboard.GetImage().Width + "x" + Clipboard.GetImage().Height
