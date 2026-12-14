@@ -84,6 +84,16 @@ namespace TrOCR.Helper
 		}
 
 		/// <summary>
+		/// 读取整数配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
+		/// </summary>
+		public static int GetInt(string sectionName, string key, int defaultValue)
+		{
+			var value = GetValue(sectionName, key);
+			int parsed;
+			return int.TryParse(value, out parsed) ? parsed : defaultValue;
+		}
+
+		/// <summary>
 		/// 设置配置文件中指定节和键的值
 		/// </summary>
 		/// <param name="sectionName">节名称</param>
