@@ -269,6 +269,7 @@ namespace CQApp
         {
             _image = image;
             _items = items;
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             Location = location;
@@ -290,9 +291,16 @@ namespace CQApp
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            Size = _image.Size;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.DrawImage(_image, 0, 0);
+            e.Graphics.DrawImage(_image, new Rectangle(0, 0, _image.Width, _image.Height),
+                0, 0, _image.Width, _image.Height, GraphicsUnit.Pixel);
             foreach (var item in _items)
             {
                 var rect = item.Item1;

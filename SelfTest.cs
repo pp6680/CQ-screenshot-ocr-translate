@@ -172,7 +172,28 @@ Check("纯文字识别结果窗复制", () =>
                 return "纯文本结果可一键复制";
             });
 
-            Check("免费翻译", () =>
+            Check("框选与译文位置不放大", () =>
+{
+using (var cap = new CaptureForm())
+{
+cap.Show(); Pump(300);
+var vs = System.Windows.Forms.SystemInformation.VirtualScreen;
+Assert(cap.Bounds == vs, "框选层尺寸不对 " + cap.Bounds + " vs " + vs);
+cap.Close();
+}
+var img = new Bitmap(400, 200);
+var items = new List<Tuple<RectangleF, string>> { Tuple.Create(new RectangleF(10, 10, 200, 40), "文本") };
+using (var ov = new OverlayForm(img, new Point(123, 45), items))
+{
+ov.Show(); Pump(300);
+Assert(ov.Location == new Point(123, 45), "译文窗位置不对 " + ov.Location);
+Assert(ov.Size == new Size(400, 200), "译文窗尺寸被放大 " + ov.Size);
+ov.Close();
+}
+return "框选层等于虚拟屏，译文窗位置尺寸精确";
+});
+
+Check("免费翻译", () =>
             {
                 var task = TranslateService.TranslateAsync("Hello world", "zh-CN");
                 if (!task.Wait(30000)) throw new Exception("免费翻译 30 秒无返回");
