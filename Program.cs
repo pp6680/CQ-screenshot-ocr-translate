@@ -72,6 +72,22 @@ namespace TrOCR
             }*/
             try
             {
+                // 【传奇出海】自测模式最早标记：证明进程已进入 Main，启动异常时写文件退出而不是弹框挂起
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    try
+                    {
+                        var markerDir = AppDomain.CurrentDomain.BaseDirectory;
+                        foreach (var a in args)
+                        {
+                            if (a.StartsWith("--selftest-out=")) markerDir = a.Substring("--selftest-out=".Length);
+                        }
+                        Directory.CreateDirectory(markerDir);
+                        File.AppendAllText(Path.Combine(markerDir, "selftest-results.txt"),
+                            "RUN Program.Main 已进入，开始启动初始化\r\n", Encoding.UTF8);
+                    }
+                    catch { }
+                }
                 // 设置应用程序视觉样式，放在main函数一开始，try之前也行，会更符合惯例，懒得改了。
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -254,6 +270,23 @@ namespace TrOCR
                     // 如果日志记录失败，忽略错误
                 }
 
+                // 自测模式：把启动异常写进结果文件并以非零码退出，绝不弹框挂起
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    try
+                    {
+                        var markerDir2 = AppDomain.CurrentDomain.BaseDirectory;
+                        foreach (var a in args)
+                        {
+                            if (a.StartsWith("--selftest-out=")) markerDir2 = a.Substring("--selftest-out=".Length);
+                        }
+                        Directory.CreateDirectory(markerDir2);
+                        File.AppendAllText(Path.Combine(markerDir2, "selftest-results.txt"),
+                            "FAIL 启动初始化 | " + ex + "\r\n", Encoding.UTF8);
+                    }
+                    catch { }
+                    Environment.Exit(3);
+                }
                 // 显示用户友好的错误信息
                 var errorMsg = $"程序启动时发生错误:{ex.Message}，详细信息已记录到 Data/error.log 文件中。";
                 MessageBox.Show(errorMsg, "TrOCR 启动错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
