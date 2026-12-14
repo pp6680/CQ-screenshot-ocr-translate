@@ -67,6 +67,28 @@ jobs:
             if (Test-Path $f) { Get-Content $f -Tail 60 } else { Write-Host "(not found)" }
           }
 
+      - name: Package Windows build
+        if: success()
+        shell: pwsh
+        run: |
+          $src = "bin\x64\Release"
+          Remove-Item "$src\Data\config.ini" -ErrorAction SilentlyContinue
+          Remove-Item "$src\Data\error.log" -ErrorAction SilentlyContinue
+          Remove-Item "$src\Data\debug_log.txt" -ErrorAction SilentlyContinue
+          Remove-Item "$src\传奇出海OCR翻译.pdb" -ErrorAction SilentlyContinue
+          $zip = "传奇出海OCR翻译-三功能版-已验证.zip"
+          Compress-Archive -Path "$src\*" -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          Write-Host "PACKAGE $zip size=$((Get-Item $zip).Length) sha256=$hash"
+
+      - name: Upload Windows build package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chuanqi-ocr-verified-package
+          path: 传奇出海OCR翻译-三功能版-已验证.zip
+          if-no-files-found: error
+
       - name: Upload self test artifacts
         if: always()
         uses: actions/upload-artifact@v4
