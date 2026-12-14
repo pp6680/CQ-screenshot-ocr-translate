@@ -22,8 +22,11 @@ jobs:
           7z x tesseract-setup.exe -otesseract-extract -y | Out-Null
           $dest = "bin/Release/net472/tesseract"
           New-Item -ItemType Directory -Force "$dest/tessdata" | Out-Null
-          Copy-Item "tesseract-extract/tesseract.exe" $dest/
-          Copy-Item "tesseract-extract/*.dll" $dest/
+          $exeFile = Get-ChildItem -Recurse tesseract-extract -Filter tesseract.exe | Select-Object -First 1
+          if (-not $exeFile) { Get-ChildItem -Recurse tesseract-extract | Select-Object FullName; throw "tesseract.exe not found in installer" }
+          Copy-Item $exeFile.FullName $dest/
+          Copy-Item "$($exeFile.DirectoryName)/*.dll" $dest/ -ErrorAction SilentlyContinue
+          if (-not (Test-Path "$dest/tesseract.exe")) { throw "tesseract.exe copy failed" }
           foreach ($lang in @("chi_sim","eng","por")) {
             Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" -OutFile "$dest/tessdata/$lang.traineddata"
           }
