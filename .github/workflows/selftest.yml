@@ -37,7 +37,7 @@ jobs:
       - name: Run self test
         shell: pwsh
         run: |
-          $exe = "bin/Release/net472/CQ截图识别翻译三合一.exe"
+          $exe = "bin/Release/net472/截图翻译.exe"
           $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=selftest-out" -Wait -PassThru
           Get-Content selftest-out/selftest-results.txt
           Write-Host "exit code: $($p.ExitCode)"
@@ -46,18 +46,18 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
-          Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe" package/
-          Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe.config" package/ -ErrorAction SilentlyContinue
+          Copy-Item "bin/Release/net472/截图翻译.exe" package/
+          Copy-Item "bin/Release/net472/截图翻译.exe.config" package/ -ErrorAction SilentlyContinue
           Copy-Item "bin/Release/net472/tesseract" package/ -Recurse
-          Compress-Archive -Path package/* -DestinationPath "CQ截图识别翻译三合一.zip" -Force
-          $f = Get-Item "CQ截图识别翻译三合一.zip"
+          Compress-Archive -Path package/* -DestinationPath "截图翻译.zip" -Force
+          $f = Get-Item "截图翻译.zip"
           $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
           Write-Host "PACKAGE $($f.Name) size=$($f.Length) sha256=$h"
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
           name: cq-package
-          path: CQ截图识别翻译三合一.zip
+          path: 截图翻译.zip
       - name: Upload self test artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -70,4 +70,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" "CQ截图识别翻译三合一.zip" --title "CQ截图识别翻译三合一 build-${{ github.run_number }}" --notes "Windows 自测 11/11 通过" --target main
+          gh release create "build-${{ github.run_number }}" "截图翻译.zip" --title "截图翻译 build-${{ github.run_number }}" --notes "Windows 自测 11/11 通过" --target main
