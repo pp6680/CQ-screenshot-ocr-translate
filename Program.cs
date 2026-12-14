@@ -143,29 +143,13 @@ namespace CQApp
             _busy = true;
             try
             {
-                Bitmap image; Point location;
-                if (!TryCapture(out image, out location)) return;
-                while (true)
+                using (var form = new CaptureForm(true))
                 {
-                    string action;
-                    using (var form = new ScreenshotActionForm(image, location))
-                    {
-                        form.ShowDialog();
-                        action = form.Action;
-                    }
-                    if (action == "标注")
-                    {
-                        using (var ann = new AnnotateForm(image))
-                        {
-                            if (ann.ShowDialog() == DialogResult.OK && ann.ResultImage != null)
-                                image = ann.ResultImage;
-                        }
-                        continue;
-                    }
-                    if (action == "复制") Clipboard.SetImage(image);
-                    else if (action == "保存") PinForm.SaveImage(image);
-                    else if (action == "钉在屏幕上") new PinForm(new Bitmap(image), location).Show();
-                    break;
+                    if (form.ShowDialog() != DialogResult.OK || form.ResultImage == null) return;
+                    var image = form.ResultImage;
+                    if (form.ResultAction == "复制") Clipboard.SetImage(image);
+                    else if (form.ResultAction == "保存") PinForm.SaveImage(image);
+                    else if (form.ResultAction == "钉在屏幕上") new PinForm(new Bitmap(image), form.ResultLocation).Show();
                 }
             }
             catch (Exception ex) { MessageBox.Show("截图失败：" + ex.Message, "提示"); }

@@ -211,6 +211,22 @@ ov.Close();
 return "框选层等于虚拟屏，译文窗位置尺寸精确";
 });
 
+Check("Snipaste式原地标注工具栏", () =>
+{
+using (var cap = new CaptureForm(true))
+{
+cap.Show(); Pump(300);
+cap.SelectForTest(new Rectangle(100, 100, 400, 250));
+Pump(300);
+var texts = AllControls(cap).Select(c => c.Text).ToList();
+foreach (var need in new[] { "矩形", "椭圆", "箭头", "画笔", "文字", "马赛克", "高亮", "撤销", "复制", "保存", "钉图", "取消" })
+Assert(texts.Contains(need), "工具栏缺少「" + need + "」");
+SaveForm(cap, "snipaste.png");
+cap.Close();
+}
+return "选区下方工具栏齐全，原地标注";
+});
+
 Check("免费翻译", () =>
             {
                 var task = TranslateService.TranslateAsync("Hello world", "zh-CN");
