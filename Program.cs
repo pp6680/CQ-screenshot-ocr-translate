@@ -72,6 +72,22 @@ namespace TrOCR
             }*/
             try
             {
+                // 【传奇出海】自测模式最早标记：证明进程已进入 Main，启动异常时写文件退出而不是弹框挂起
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    try
+                    {
+                        var markerDir = AppDomain.CurrentDomain.BaseDirectory;
+                        foreach (var a in args)
+                        {
+                            if (a.StartsWith("--selftest-out=")) markerDir = a.Substring("--selftest-out=".Length);
+                        }
+                        Directory.CreateDirectory(markerDir);
+                        File.AppendAllText(Path.Combine(markerDir, "selftest-results.txt"),
+                            "RUN Program.Main 已进入，开始启动初始化\r\n", Encoding.UTF8);
+                    }
+                    catch { }
+                }
                 // 设置应用程序视觉样式，放在main函数一开始，try之前也行，会更符合惯例，懒得改了。
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -210,6 +226,13 @@ namespace TrOCR
                     CommonHelper.SetProcessDPIAware();
                 }
 
+                // 【传奇出海】自动自测模式：逐项验证三个截图功能，结果写 selftest-results.txt 后退出
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    Environment.ExitCode = SelfTest.Run(args);
+                    return;
+                }
+
                 // 处理启动参数
                 if (args.Length != 0 && args[0] == "更新")
                 {
@@ -247,6 +270,23 @@ namespace TrOCR
                     // 如果日志记录失败，忽略错误
                 }
 
+                // 自测模式：把启动异常写进结果文件并以非零码退出，绝不弹框挂起
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    try
+                    {
+                        var markerDir2 = AppDomain.CurrentDomain.BaseDirectory;
+                        foreach (var a in args)
+                        {
+                            if (a.StartsWith("--selftest-out=")) markerDir2 = a.Substring("--selftest-out=".Length);
+                        }
+                        Directory.CreateDirectory(markerDir2);
+                        File.AppendAllText(Path.Combine(markerDir2, "selftest-results.txt"),
+                            "FAIL 启动初始化 | " + ex + "\r\n", Encoding.UTF8);
+                    }
+                    catch { }
+                    Environment.Exit(3);
+                }
                 // 显示用户友好的错误信息
                 var errorMsg = $"程序启动时发生错误:{ex.Message}，详细信息已记录到 Data/error.log 文件中。";
                 MessageBox.Show(errorMsg, "TrOCR 启动错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -617,7 +657,7 @@ namespace TrOCR
                 IniHelper.SetValue("配置", "记录数目", "20");
                 IniHelper.SetValue("配置", "自动保存", "True");
                 IniHelper.SetValue("配置", "截图位置", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-                IniHelper.SetValue("配置", "翻译接口", "Bing2");
+                IniHelper.SetValue("配置", "翻译接口", "谷歌");
                 IniHelper.SetValue("常规识别", "AutoCopyOcrResult", "False");
                 // IniHelper.SetValue("常规识别", "AutoTranslateOcrResult", "False");
                 IniHelper.SetValue("常规翻译", "AutoCopyOcrTranslation", "False");
@@ -629,6 +669,7 @@ namespace TrOCR
                 IniHelper.SetValue("快捷键", "静默识别", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "输入翻译", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
+                IniHelper.SetValue("快捷键", "截图", "F1");
                 IniHelper.SetValue("密钥_百度", "secret_id", "YsZKG1wha34PlDOPYaIrIIKO");
                 IniHelper.SetValue("密钥_百度", "secret_key", "HPRZtdOHrdnnETVsZM2Nx7vbDkMfxrkD");
                 IniHelper.SetValue("代理", "代理类型", "系统代理");
@@ -719,7 +760,7 @@ namespace TrOCR
 
             if (IniHelper.GetValue("配置", "翻译接口") == "发生错误")
             {
-                IniHelper.SetValue("配置", "翻译接口", "Bing2");
+                IniHelper.SetValue("配置", "翻译接口", "谷歌");
             }
 
             if (IniHelper.GetValue("配置", "截图位置") == "发生错误")
@@ -754,6 +795,12 @@ namespace TrOCR
             if (IniHelper.GetValue("快捷键", "截图翻译") == "发生错误")
             {
                 IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
+            }
+
+            // 截图快捷键：老版本配置里没有这一项，补默认 F1（仿 Snipaste）
+            if (IniHelper.GetValue("快捷键", "截图") == "发生错误")
+            {
+                IniHelper.SetValue("快捷键", "截图", "F1");
             }
 
 

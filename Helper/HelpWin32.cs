@@ -295,60 +295,24 @@ namespace TrOCR.Helper
 
         public class IniFileHelper
         {
-
-            [DllImport("kernel32")]
-            public static extern int GetPrivateProfileString(string sectionName, string key, string defaultValue, byte[] returnBuffer, int size, string filePath);
-
-            [DllImport("kernel32")]
-            public static extern long WritePrivateProfileString(string sectionName, string key, string value, string filePath);
-
             public static string GetValue(string sectionName, string key, string filePath)
             {
-                byte[] array = new byte[2048];
-                int privateProfileString = GetPrivateProfileString(sectionName, key, "发生错误", array, 999, filePath);
-                return Encoding.Default.GetString(array, 0, privateProfileString);
+                return IniHelper.GetValueFrom(sectionName, key, filePath);
             }
 
             public static bool SetValue(string sectionName, string key, string value, string filePath)
             {
-                bool result;
-                try
-                {
-                    result = ((int)WritePrivateProfileString(sectionName, key, value, filePath) > 0);
-                }
-                catch (Exception ex)
-                {
-                    throw ex;
-                }
-                return result;
+                return IniHelper.SetValueTo(sectionName, key, value, filePath);
             }
 
             public static bool RemoveSection(string sectionName, string filePath)
             {
-                bool result;
-                try
-                {
-                    result = ((int)WritePrivateProfileString(sectionName, null, "", filePath) > 0);
-                }
-                catch (Exception ex)
-                {
-                    throw ex;
-                }
-                return result;
+                return IniHelper.RemoveSection(sectionName, filePath);
             }
 
             public static bool Removekey(string sectionName, string key, string filePath)
             {
-                bool result;
-                try
-                {
-                    result = ((int)WritePrivateProfileString(sectionName, key, null, filePath) > 0);
-                }
-                catch (Exception ex)
-                {
-                    throw ex;
-                }
-                return result;
+                return IniHelper.RemoveKey(sectionName, key, filePath);
             }
         }
     }

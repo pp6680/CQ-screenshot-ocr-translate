@@ -216,27 +216,27 @@ namespace TrOCR.Helper
                 return (value == "发生错误" || string.IsNullOrEmpty(value)) ? defaultValue : value;
             }
 
-            InputTranslateClipboard = Convert.ToBoolean(GetValue("配置", "InputTranslateClipboard", "False"));
-            InputTranslateAutoTranslate = Convert.ToBoolean(GetValue("配置", "InputTranslateAutoTranslate", "False"));
-            AutoCopyInputTranslation = Convert.ToBoolean(GetValue("配置", "AutoCopyInputTranslation", "False"));
-            AutoCopyOcrResult = Convert.ToBoolean(GetValue("常规识别", "AutoCopyOcrResult", "False"));
-            // AutoTranslateOcrResult = Convert.ToBoolean(GetValue("工具栏", "翻译", "False"));
-            AutoCopyOcrTranslation = Convert.ToBoolean(GetValue("常规翻译", "AutoCopyOcrTranslation", "False"));
+            InputTranslateClipboard = IniHelper.GetBool("配置", "InputTranslateClipboard", false);
+            InputTranslateAutoTranslate = IniHelper.GetBool("配置", "InputTranslateAutoTranslate", false);
+            AutoCopyInputTranslation = IniHelper.GetBool("配置", "AutoCopyInputTranslation", false);
+            AutoCopyOcrResult = IniHelper.GetBool("常规识别", "AutoCopyOcrResult", false);
+            // AutoTranslateOcrResult = IniHelper.GetBool("工具栏", "翻译", false);
+            AutoCopyOcrTranslation = IniHelper.GetBool("常规翻译", "AutoCopyOcrTranslation", false);
 
-            ListenClipboardTranslation = Convert.ToBoolean(GetValue("配置", "ListenClipboard", "False"));
-            AutoCopyListenClipboardTranslation = Convert.ToBoolean(GetValue("配置", "AutoCopyListenClipboardTranslation", "False"));
-            ListenClipboardTranslationHideOriginal = Convert.ToBoolean(GetValue("配置", "ListenClipboardTranslationHideOriginal", "False"));
-            DisableToggleOriginalButton = Convert.ToBoolean(GetValue("配置", "DisableToggleOriginalButton", "False"));
-            AutoCopyScreenshotTranslation = Convert.ToBoolean(GetValue("配置", "AutoCopyScreenshotTranslation", "False"));
-            NoWindowScreenshotTranslation = Convert.ToBoolean(GetValue("配置", "NoWindowScreenshotTranslation", "False"));
-            EnableTabHoverSwitch = Convert.ToBoolean(GetValue("配置", "EnableTabHoverSwitch", "True"));
+            ListenClipboardTranslation = IniHelper.GetBool("配置", "ListenClipboard", false);
+            AutoCopyListenClipboardTranslation = IniHelper.GetBool("配置", "AutoCopyListenClipboardTranslation", false);
+            ListenClipboardTranslationHideOriginal = IniHelper.GetBool("配置", "ListenClipboardTranslationHideOriginal", false);
+            DisableToggleOriginalButton = IniHelper.GetBool("配置", "DisableToggleOriginalButton", false);
+            AutoCopyScreenshotTranslation = IniHelper.GetBool("配置", "AutoCopyScreenshotTranslation", false);
+            NoWindowScreenshotTranslation = IniHelper.GetBool("配置", "NoWindowScreenshotTranslation", false);
+            EnableTabHoverSwitch = IniHelper.GetBool("配置", "EnableTabHoverSwitch", true);
 
             // --- 新增: 加载工具栏设置 ---
-            IsMergeRemoveSpace = Convert.ToBoolean(GetValue("工具栏", "IsMergeRemoveSpace", "False"));
-            IsMergeRemoveAllSpace = Convert.ToBoolean(GetValue("工具栏", "IsMergeRemoveAllSpace", "False"));
+            IsMergeRemoveSpace = IniHelper.GetBool("工具栏", "IsMergeRemoveSpace", false);
+            IsMergeRemoveAllSpace = IniHelper.GetBool("工具栏", "IsMergeRemoveAllSpace", false);
 
-            IsMergeAutoCopy = Convert.ToBoolean(GetValue("工具栏", "IsMergeAutoCopy", "False"));
-            IsSplitAutoCopy = Convert.ToBoolean(GetValue("工具栏", "IsSplitAutoCopy", "False"));
+            IsMergeAutoCopy = IniHelper.GetBool("工具栏", "IsMergeAutoCopy", false);
+            IsSplitAutoCopy = IniHelper.GetBool("工具栏", "IsSplitAutoCopy", false);
 
 
             // --- 新增: 加载百度表格识别密钥 ---
