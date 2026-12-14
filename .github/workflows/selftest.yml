@@ -18,7 +18,7 @@ jobs:
       - name: Run self test
         shell: pwsh
         run: |
-          $exe = "bin/Release/net48/CQ截图识别翻译三合一.exe"
+          $exe = "bin/Release/net472/CQ截图识别翻译三合一.exe"
           $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=selftest-out" -Wait -PassThru
           Get-Content selftest-out/selftest-results.txt
           Write-Host "exit code: $($p.ExitCode)"
@@ -27,8 +27,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
-          Copy-Item "bin/Release/net48/CQ截图识别翻译三合一.exe" package/
-          Copy-Item "bin/Release/net48/CQ截图识别翻译三合一.exe.config" package/ -ErrorAction SilentlyContinue
+          Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe" package/
+          Copy-Item "bin/Release/net472/CQ截图识别翻译三合一.exe.config" package/ -ErrorAction SilentlyContinue
           Compress-Archive -Path package/* -DestinationPath "CQ截图识别翻译三合一.zip" -Force
           $f = Get-Item "CQ截图识别翻译三合一.zip"
           $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
