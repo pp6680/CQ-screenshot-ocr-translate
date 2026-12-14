@@ -264,6 +264,7 @@ namespace CQApp
         public AnnotateForm(Bitmap image)
         {
             _baseImage = image;
+            AutoScaleMode = AutoScaleMode.None;
             Text = "标注";
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("微软雅黑", 9.5F);
@@ -273,7 +274,7 @@ namespace CQApp
                 Math.Min(image.Width + 24, area.Width - 60),
                 Math.Min(image.Height + 110, area.Height - 60));
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(8, 7, 8, 7) };
+            var bar = new FlowLayoutPanel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, 46), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Padding = new Padding(8, 7, 8, 7) };
             foreach (var name in new[] { "矩形", "椭圆", "直线", "箭头", "画笔", "文字", "马赛克", "高亮" })
             {
                 var btn = new Button { Text = name, Width = 62, Height = 32 };
@@ -287,8 +288,9 @@ namespace CQApp
 
             var bottom = new FlowLayoutPanel
             {
-                Dock = DockStyle.Bottom,
-                Height = 50,
+                Location = new Point(0, ClientSize.Height - 50),
+                Size = new Size(ClientSize.Width, 50),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 FlowDirection = FlowDirection.RightToLeft,
                 Padding = new Padding(8, 9, 8, 8),
                 BackColor = Color.FromArgb(247, 247, 247)
@@ -299,7 +301,7 @@ namespace CQApp
             bottom.Controls.Add(btnDone);
             bottom.Controls.Add(btnCancel);
 
-            _canvas = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.FromArgb(240, 240, 240) };
+            _canvas = new Panel { Location = new Point(0, 46), Size = new Size(ClientSize.Width, ClientSize.Height - 96), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top | AnchorStyles.Bottom, AutoScroll = true, BackColor = Color.FromArgb(240, 240, 240) };
             _canvas.Paint += (s, e) =>
             {
                 e.Graphics.DrawImage(_baseImage, new Rectangle(0, 0, _baseImage.Width, _baseImage.Height), 0, 0, _baseImage.Width, _baseImage.Height, GraphicsUnit.Pixel);

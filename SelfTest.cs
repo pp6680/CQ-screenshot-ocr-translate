@@ -136,6 +136,18 @@ namespace CQApp
                 foreach (var need in new[] { "矩形", "椭圆", "直线", "箭头", "画笔", "文字", "马赛克", "高亮", "撤销", "完成" })
                     Assert(texts.Contains(need), "标注缺少「" + need + "」");
                 SaveForm(form, "annotate.png");
+                using (var shot = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(shot, new Rectangle(0, 0, form.Width, form.Height));
+                    int dark = 0;
+                    for (int y = 60; y < shot.Height - 60; y += 4)
+                        for (int x = 10; x < shot.Width - 10; x += 4)
+                        {
+                            var px = shot.GetPixel(x, y);
+                            if (px.R < 80 && px.G < 80 && px.B < 80) dark++;
+                        }
+                    Assert(dark > 20, "标注窗不显示图片，暗像素=" + dark);
+                }
                 form.Close();
                 Pump(150);
                 return "标注工具齐全";
