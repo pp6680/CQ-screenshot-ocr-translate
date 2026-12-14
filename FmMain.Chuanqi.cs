@@ -1,6 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Threading.Tasks;
+using ShareX.ScreenCaptureLib;
 using System.Linq;
 using System.Windows.Forms;
 using TrOCR.Helper;
@@ -69,6 +73,18 @@ namespace TrOCR
             try
             {
                 result = await GetTranslationAsync(overlay.GetSourceText(), null, GetChuanqiTargetLang());
+                // 免费谷歌连不上时自动切免费必应兜底
+                if (LooksLikeTranslateError(result) && StaticValue.Translate_Current_API == "谷歌")
+                {
+                    var prev = StaticValue.Translate_Current_API;
+                    try
+                    {
+                        StaticValue.Translate_Current_API = "Bing2";
+                        var retry = await GetTranslationAsync(overlay.GetSourceText(), null, GetChuanqiTargetLang());
+                        if (!LooksLikeTranslateError(retry)) result = retry;
+                    }
+                    finally { StaticValue.Translate_Current_API = prev; }
+                }
             }
             catch (Exception ex)
             {
@@ -124,6 +140,7 @@ namespace TrOCR
         /// <summary>托盘“截图”：仿 Snipaste，框选后复制到剪贴板，工具栏可贴图/保存/标注，不做识别</summary>
         private void trayScreenshotClick(object sender, EventArgs e)
         {
+            isOcrOnlyMode = false;
             isScreenshotMode = true;
             isScreenshotTranslateMode = false;
             isSilentMode = false;
@@ -132,6 +149,7 @@ namespace TrOCR
 
         private void trayOcrClick(object sender, EventArgs e)
         {
+            isOcrOnlyMode = true;
             isScreenshotMode = false;
             isScreenshotTranslateMode = false;
             isSilentMode = false;
@@ -197,6 +215,120 @@ namespace TrOCR
                 if (string.IsNullOrWhiteSpace(v) || v == "请按下快捷键" || v == "发生错误") continue;
                 try { SetHotkey("None", "", v, m.Item2); } catch { }
             }
+        }
+
+        private FmSimpleMain _simpleMain;
+
+        /// <summary>简单主界面：截图 / 文字识别 / 翻译 / 设置</summary>
+        internal void ShowSimpleMain()
+        {
+            if (_simpleMain == null || _simpleMain.IsDisposed)
+            {
+                _simpleMain = new FmSimpleMain(
+                    () => trayScreenshotClick(null, EventArgs.Empty),
+                    () => trayOcrClick(null, EventArgs.Empty),
+                    () => trayScreenshotTranslateClick(null, EventArgs.Empty),
+                    () => tray_SimpleSet_Click(null, EventArgs.Empty));
+            }
+            _simpleMain.Show();
+            _simpleMain.Activate();
+        }
+
+        /// <summary>截图框选完成后（仿 Snipaste）：标注 / 复制 / 保存 / 钉在屏幕上</summary>
+        internal void HandleScreenshotAction(Image image, Point location)
+        {
+            var current = image;
+            while (true)
+            {
+                string action;
+                using (var form = new FmScreenshotAction(current, location))
+                {
+                    form.ShowDialog();
+                    action = form.Action;
+                }
+                if (action == "标注")
+                {
+                    using (var ann = new RegionCaptureForm(RegionCaptureMode.Annotation, new RegionCaptureOptions()))
+                    {
+                        ann.Image_get = false;
+                        ann.Prepare(current);
+                        ann.ShowDialog();
+                        var result = ann.GetResultImage();
+                        if (result != null) current = result;
+                    }
+                    continue;
+                }
+                if (action == "复制")
+                {
+                    Clipboard.SetImage(current);
+                    CommonHelper.ShowHelpMsg("已复制截图");
+                }
+                else if (action == "保存")
+                {
+                    using (var dlg = new SaveFileDialog())
+                    {
+                        dlg.Filter = "png图片(*.png)|*.png|jpg图片(*.jpg)|*.jpg|bmp图片(*.bmp)|*.bmp";
+                        dlg.FileName = "截图_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                        dlg.Title = "保存截图";
+                        if (dlg.ShowDialog() == DialogResult.OK)
+                        {
+                            var ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+                            current.Save(dlg.FileName, ext == ".jpg" ? ImageFormat.Jpeg : ext == ".bmp" ? ImageFormat.Bmp : ImageFormat.Png);
+                            CommonHelper.ShowHelpMsg("已保存图片");
+                        }
+                    }
+                }
+                else if (action == "钉在屏幕上")
+                {
+                    new FmScreenPaste(new Bitmap(current), location).Show();
+                }
+                break;
+            }
+        }
+
+        /// <summary>纯文字识别（仿天若 OCR）：不限语言，只出文本窗口一键复制，不带翻译</summary>
+        internal async void RunOcrOnly(Image image)
+        {
+            string text = "";
+            try
+            {
+                var bytes = OcrHelper.ImgToBytes(image);
+                var lines = await Task.Run(() => OcrHelper.WeChatLines(bytes, 30000));
+                if (lines != null && lines.Count > 0)
+                {
+                    text = string.Join("\r\n", lines.Select(l => l.Text));
+                }
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    text = await OcrHelper.WeChat(bytes);
+                }
+            }
+            catch (Exception ex)
+            {
+                text = "识别失败：" + ex.Message;
+            }
+            if (string.IsNullOrWhiteSpace(text) || text.Contains("未发现文本"))
+            {
+                text = "未识别到文字";
+            }
+            new FmOcrResult(text).Show();
+        }
+
+        internal async Task<string> SelfTestTranslateFree(string text)
+        {
+            var prev = StaticValue.Translate_Current_API;
+            try
+            {
+                StaticValue.Translate_Current_API = "谷歌";
+                var r = await GetTranslationAsync(text, null, "zh-CN");
+                if (LooksLikeTranslateError(r))
+                {
+                    StaticValue.Translate_Current_API = "Bing2";
+                    r = await GetTranslationAsync(text, null, "zh-CN");
+                }
+                return r;
+            }
+            finally { StaticValue.Translate_Current_API = prev; }
         }
     }
 }

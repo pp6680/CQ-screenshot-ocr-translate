@@ -30,10 +30,8 @@ namespace TrOCR
 
         private static readonly string[] EngineNames =
         {
-            "OpenRouter · Gemma 4 31B（免费，需要 Key）",
-            "OpenRouter · Gemma 4 26B（免费备用，需要 Key）",
-            "必应翻译（免费，无需 Key）",
-            "谷歌翻译（免费，无需 Key）"
+            "谷歌翻译（免费，无需 Key）",
+            "必应翻译（免费，无需 Key）"
         };
 
         private static readonly string[] EngineModels = { "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free" };
@@ -51,7 +49,7 @@ namespace TrOCR
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = new Font("微软雅黑", 9.5F);
-            ClientSize = new Size(470, 416);
+            ClientSize = new Size(470, 330);
             BackColor = Color.White;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -90,13 +88,11 @@ namespace TrOCR
             AddRow(table, "截图翻译快捷键", _txtTransKey);
             AddRow(table, "翻译引擎", _cmbEngine);
             AddRow(table, "翻译成", _cmbTarget);
-            AddRow(table, "OpenRouter Key", keyRow);
-            AddRow(table, "", lnkKey);
             AddRow(table, "", _chkAutoStart);
 
             var tip = new Label
             {
-                Text = "快捷键：点输入框后直接按组合键，按退格键清空。\r\n截图：框选后复制图片，工具栏可贴图或保存。截图翻译：译文覆盖在原文上，Esc 关闭。",
+                Text = "快捷键：点输入框后直接按组合键，按退格键清空。\r\n截图：框选后可标注、复制、保存、钉在屏幕上。翻译：译文覆盖在原文上，Esc 关闭。",
                 ForeColor = Color.Gray,
                 AutoSize = false,
                 Dock = DockStyle.Top,
@@ -188,16 +184,7 @@ namespace TrOCR
             _txtApiKey.Text = or?.ApiKey ?? "";
 
             string api = Ini("配置", "翻译接口");
-            string lastProvider = Ini("OpenAICompatibleTrans", "LastProvider");
-            int engine = 2;
-            if (api == "CustomOpenAI")
-            {
-                int idx = Array.IndexOf(EngineProviderNames, lastProvider);
-                engine = idx >= 0 ? idx : 0;
-            }
-            else if (api == "谷歌") engine = 3;
-            else if (string.IsNullOrEmpty(api) || api == "Bing2") engine = 2;
-            _cmbEngine.SelectedIndex = engine;
+            _cmbEngine.SelectedIndex = api == "Bing2" ? 1 : 0;
 
             int t = Array.IndexOf(TargetCodes, Ini("简洁设置", "目标语言"));
             _cmbTarget.SelectedIndex = t >= 0 ? t : 0;
@@ -215,12 +202,6 @@ namespace TrOCR
                 return;
             }
             int engine = _cmbEngine.SelectedIndex;
-            string apiKey = (_txtApiKey.Text ?? "").Trim();
-            if (engine <= 1 && string.IsNullOrEmpty(apiKey))
-            {
-                MessageBox.Show(this, "使用 OpenRouter 需要先填写 Key。\r\n没有的话点“免费获取 OpenRouter Key”，或先选必应翻译。", "提示");
-                return;
-            }
 
             IniHelper.SetValue("快捷键", "截图", _txtScreenshotKey.Text);
             IniHelper.SetValue("快捷键", "文字识别", _txtOcrKey.Text);
@@ -229,45 +210,7 @@ namespace TrOCR
             IniHelper.SetValue("配置", "开机自启", _chkAutoStart.Checked ? "True" : "False");
             try { FmSetting.AutoStart(_chkAutoStart.Checked); } catch { }
 
-            // 写入 OpenRouter 接口（Key 只保存在本机 Data 目录，不会打包进程序）
-            var providers = LoadProviders();
-            for (int i = 0; i < EngineProviderNames.Length; i++)
-            {
-                var p = providers.FirstOrDefault(x => x.Name == EngineProviderNames[i]);
-                if (p == null)
-                {
-                    p = new CustomAITransProvider
-                    {
-                        Id = "openrouter-" + i,
-                        Name = EngineProviderNames[i],
-                        ApiUrl = "https://openrouter.ai/api/v1/chat/completions",
-                        ModelName = EngineModels[i]
-                    };
-                    providers.Add(p);
-                }
-                if (!string.IsNullOrEmpty(apiKey)) p.ApiKey = apiKey;
-            }
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ProvidersPath));
-                File.WriteAllText(ProvidersPath, JsonConvert.SerializeObject(providers, Formatting.Indented), new UTF8Encoding(false));
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "保存 Key 失败：" + ex.Message, "提示");
-                return;
-            }
-
-            if (engine <= 1)
-            {
-                IniHelper.SetValue("OpenAICompatibleTrans", "LastProvider", EngineProviderNames[engine]);
-                IniHelper.SetValue("OpenAICompatibleTrans", "LastMode", "文本翻译");
-                IniHelper.SetValue("配置", "翻译接口", "CustomOpenAI");
-            }
-            else
-            {
-                IniHelper.SetValue("配置", "翻译接口", engine == 3 ? "谷歌" : "Bing2");
-            }
+            IniHelper.SetValue("配置", "翻译接口", engine == 1 ? "Bing2" : "谷歌");
 
             DialogResult = DialogResult.OK;
             Close();

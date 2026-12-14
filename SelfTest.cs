@@ -371,7 +371,10 @@ mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, IntPtr.Zero);
 Thread.Sleep(1000);
 SaveDesktop("capture-selected.png");
 SendKeys.SendWait("{ENTER}");
-Thread.Sleep(500);
+Thread.Sleep(1200);
+SaveDesktop("capture-action-bar.png");
+SendKeys.SendWait("{ENTER}");
+Thread.Sleep(800);
 SaveDesktop("capture-confirmed.png");
 }
 catch (Exception ex)
@@ -390,6 +393,83 @@ var size = has && Clipboard.GetImage()!= null
 target.Close();
 Assert(has, "框选确认后剪贴板没有图片（看 capture-*.png 卡在哪一步）");
 return "框选图片已进剪贴板 " + size;
+});
+
+Check("截图操作条与钉图", () =>
+{
+using (var form = new FmScreenshotAction(testImage, new Point(80, 80)))
+{
+var texts = AllControls(form).Select(c => c.Text).ToList();
+foreach (var need in new[] { "标注", "复制", "保存", "钉在屏幕上", "取消" })
+Assert(texts.Contains(need), "操作条缺少「" + need + "」");
+}
+var pin = new FmScreenPaste(new Bitmap(testImage), new Point(60, 60));
+pin.Show();
+Pump(400);
+Assert(pin.TopMost, "钉图应置顶");
+var w0 = pin.Width;
+pin.ZoomForSelfTest(120);
+Pump(200);
+Assert(pin.Width > w0, "钉图滚轮缩放未生效");
+SaveDesktop("pin.png");
+pin.Close();
+Pump(200);
+return "操作条五按钮齐全，钉图置顶且可缩放";
+});
+
+Check("纯文字识别结果窗复制", () =>
+{
+var form = new FmOcrResult("纯文字识别测试文本");
+form.Show();
+Pump(300);
+form.CopyAllForSelfTest();
+Pump(200);
+Assert(Clipboard.ContainsText() && Clipboard.GetText().Contains("纯文字识别"), "结果窗复制失败");
+form.Close();
+Pump(200);
+return "纯文本结果可一键复制";
+});
+
+Check("简单主界面", () =>
+{
+var form = new FmSimpleMain(null, null, null, null);
+form.Show();
+Pump(300);
+var texts = AllControls(form).Select(c => c.Text).ToList();
+foreach (var need in new[] { "截图", "文字识别", "翻译", "设置" })
+Assert(texts.Contains(need), "主界面缺少「" + need + "」");
+SaveForm(form, "simple-main.png");
+form.Hide();
+return "主界面只有三个功能和设置";
+});
+
+Check("葡语文字识别", () =>
+{
+using (var bmp = new Bitmap(900, 220))
+{
+using (var g = Graphics.FromImage(bmp))
+{
+g.Clear(Color.White);
+using (var f = new Font("Arial", 48, FontStyle.Bold))
+g.DrawString("Ola mundo traducao", f, Brushes.Black, 30, 60);
+}
+var lines = OcrHelper.WeChatLines(OcrHelper.ImgToBytes(bmp), 30000);
+Assert(lines != null && lines.Count > 0, "葡语识别无结果");
+var all = string.Join(" ", lines.Select(l => l.Text));
+Assert(all.IndexOf("mundo", StringComparison.OrdinalIgnoreCase) >= 0, "葡语识别结果不对: " + all);
+return "葡语识别: " + all;
+}
+});
+
+Check("免费翻译默认谷歌", () =>
+{
+var api = IniHelper.GetValue("配置", "翻译接口");
+Assert(api == "谷歌", "默认翻译接口应为谷歌，实际=" + api);
+var t = main.SelfTestTranslateFree("Hello world");
+if (!t.Wait(30000)) throw new Exception("免费翻译 30 秒无返回");
+Log("INFO 免费翻译结果: " + t.Result);
+Assert(!string.IsNullOrWhiteSpace(t.Result) && t.Result.Contains("世界"), "免费翻译结果不对: " + t.Result);
+return "谷歌免费翻译可用: " + t.Result;
 });
 
 Check("启动错误日志检查", () =>

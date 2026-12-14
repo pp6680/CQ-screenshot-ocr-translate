@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -59,6 +59,7 @@ namespace TrOCR
 
 		private bool isScreenshotTranslateMode = false; // 【新增】截图翻译模式标志
 		private bool isScreenshotMode = false; // 【传奇出海】截图模式标志（仿 Snipaste，只截图不识别）
+		private bool isOcrOnlyMode = false; // 【传奇出海】纯文字识别模式（仿天若 OCR，只要识别不要其他）
 
 		// private DataTable lastRecognizedTable; // 存储最近一次识别的表格数据，不再需要
 		private List<string> lastRecognizedHeader; // 新增
@@ -580,6 +581,7 @@ namespace TrOCR
 				}
 				if (m.Msg == 786 && m.WParam.ToInt32() == 200)
 				{
+					isOcrOnlyMode = true;
 					isScreenshotMode = false;
 					isScreenshotTranslateMode = false;
 					isSilentMode = false;
@@ -712,8 +714,7 @@ namespace TrOCR
 					new MenuItem("截图", trayScreenshotClick),
 					new MenuItem("截图文字识别", trayOcrClick),
 					new MenuItem("截图翻译", trayScreenshotTranslateClick),
-					new MenuItem("输入翻译", trayInputTranslateClick),
-					new MenuItem("显示", trayShowClick),
+					new MenuItem("显示主界面", trayShowClick),
 					new MenuItem("-"),
 					new MenuItem("设置", tray_SimpleSet_Click),
 					new MenuItem("重启", trayRestartClick),
@@ -1243,6 +1244,8 @@ namespace TrOCR
 		/// <param name="e">事件参数</param>
 		private void trayShowClick(object sender, EventArgs e)
 		{
+			ShowSimpleMain();
+			return;
 			Debug.WriteLine("托盘菜单点击了显示主窗口");
 			Show();
 			Activate();
@@ -2247,10 +2250,10 @@ namespace TrOCR
 			OCR_foreach(interface_flag);
 			
 			// 初始化翻译接口配置
-			StaticValue.Translate_Current_API = GetConfigValueSafely("配置", "翻译接口", "Bing2");
+			StaticValue.Translate_Current_API = GetConfigValueSafely("配置", "翻译接口", "谷歌");
 			if (string.IsNullOrEmpty(StaticValue.Translate_Current_API))
 			{
-				StaticValue.Translate_Current_API = "Bing2";
+				StaticValue.Translate_Current_API = "谷歌";
 			}
 			Trans_foreach(StaticValue.Translate_Current_API);
 			LoadTranslateConfig();
@@ -2617,7 +2620,7 @@ namespace TrOCR
 				StaticValue.Translate_Current_API = IniHelper.GetValue("配置", "翻译接口");
 				if (StaticValue.Translate_Current_API == "发生错误")
 				{
-					StaticValue.Translate_Current_API = "Bing2";
+					StaticValue.Translate_Current_API = "谷歌";
 				}
 				LoadTranslateConfig();
 				InitializeApiMenus();
@@ -4392,7 +4395,32 @@ namespace TrOCR
 				{
 					isScreenshotMode = false;
 					modeFlag = ApplyScreenshotModeFlag(modeFlag, image_screen != null);
+					// 【传奇出海】截图（仿 Snipaste）：框选后出操作条，标注/复制/保存/钉在屏幕上
+					if (modeFlag == "截图" && image_screen != null)
+					{
+						StaticValue.IsCapture = false;
+						if (IniHelper.GetValue("快捷键", "翻译文本") != "请按下快捷键")
+						{
+							SetHotkey("None", "F9", IniHelper.GetValue("快捷键", "翻译文本"), 205);
+						}
+						HandleScreenshotAction(image_screen, new Point(point.X, point.Y));
+						return;
+					}
 				}
+
+				// 【传奇出海】纯文字识别（仿天若 OCR）：只要识别，结果纯文本窗口一键复制
+				if (isOcrOnlyMode && image_screen != null && IsPlainCaptureFlag(modeFlag))
+				{
+					isOcrOnlyMode = false;
+					StaticValue.IsCapture = false;
+					if (IniHelper.GetValue("快捷键", "翻译文本") != "请按下快捷键")
+					{
+						SetHotkey("None", "F9", IniHelper.GetValue("快捷键", "翻译文本"), 205);
+					}
+					RunOcrOnly(image_screen);
+					return;
+				}
+				isOcrOnlyMode = false;
 
 				// 【传奇出海】截图翻译：原位覆盖译文（仿有道），成功则直接结束，不弹文本窗口
 				if (isScreenshotTranslateMode && image_screen != null && IsPlainCaptureFlag(modeFlag)

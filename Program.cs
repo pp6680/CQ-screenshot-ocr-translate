@@ -657,7 +657,7 @@ namespace TrOCR
                 IniHelper.SetValue("配置", "记录数目", "20");
                 IniHelper.SetValue("配置", "自动保存", "True");
                 IniHelper.SetValue("配置", "截图位置", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-                IniHelper.SetValue("配置", "翻译接口", "Bing2");
+                IniHelper.SetValue("配置", "翻译接口", "谷歌");
                 IniHelper.SetValue("常规识别", "AutoCopyOcrResult", "False");
                 // IniHelper.SetValue("常规识别", "AutoTranslateOcrResult", "False");
                 IniHelper.SetValue("常规翻译", "AutoCopyOcrTranslation", "False");
@@ -760,7 +760,7 @@ namespace TrOCR
 
             if (IniHelper.GetValue("配置", "翻译接口") == "发生错误")
             {
-                IniHelper.SetValue("配置", "翻译接口", "Bing2");
+                IniHelper.SetValue("配置", "翻译接口", "谷歌");
             }
 
             if (IniHelper.GetValue("配置", "截图位置") == "发生错误")
