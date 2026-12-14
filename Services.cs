@@ -342,11 +342,62 @@ namespace CQApp
                 + Uri.EscapeDataString(targetLang) + "&dt=t&q=" + Uri.EscapeDataString(text);
             var json = await Http.GetStringAsync(url);
             var sb = new StringBuilder();
-            foreach (Match m in Regex.Matches(json, "\\[\"((?:[^\"\\\\]|\\\\.)*)\",\"(?:[^\"\\\\]|\\\\.)*\""))
+            // Only parse the first translation array: [[["译文","原文",...],...],...]
+            // A loose regex also matches later metadata arrays and adds stray text.
+            int i = json.IndexOf("[[[", StringComparison.Ordinal);
+            if (i < 0) return "";
+            i += 2; // at first segment [
+            while (i < json.Length && json[i] == '[')
             {
-                sb.Append(Regex.Unescape(m.Groups[1].Value));
+                int j = i + 1;
+                if (j >= json.Length || json[j] != '"') break;
+                string seg = ReadJsonString(json, ref j);
+                if (seg == null) break;
+                sb.Append(seg);
+                // skip to closing ] of this segment, respecting strings
+                bool inStr = false, esc = false;
+                while (j < json.Length)
+                {
+                    char c = json[j++];
+                    if (esc) { esc = false; continue; }
+                    if (c == '\\' && inStr) { esc = true; continue; }
+                    if (c == '"') inStr = !inStr;
+                    else if (c == ']' && !inStr) break;
+                }
+                if (j < json.Length && json[j] == ',') { i = j + 1; continue; }
+                break;
             }
             return sb.ToString();
+        }
+
+        private static string ReadJsonString(string json, ref int pos)
+        {
+            // pos at opening quote; advances past closing quote
+            if (pos >= json.Length || json[pos] != '"') return null;
+            var sb = new StringBuilder();
+            pos++;
+            while (pos < json.Length)
+            {
+                char c = json[pos++];
+                if (c == '"') return sb.ToString();
+                if (c == '\\' && pos < json.Length)
+                {
+                    char e = json[pos++];
+                    if (e == 'n') sb.Append('\n');
+                    else if (e == 't') sb.Append('\t');
+                    else if (e == 'r') sb.Append('\r');
+                    else if (e == 'u' && pos + 4 <= json.Length)
+                    {
+                        int code;
+                        if (int.TryParse(json.Substring(pos, 4), System.Globalization.NumberStyles.HexNumber, null, out code))
+                            sb.Append((char)code);
+                        pos += 4;
+                    }
+                    else sb.Append(e);
+                }
+                else sb.Append(c);
+            }
+            return null;
         }
 
         private static async Task<string> BingAsync(string text, string targetLang)
