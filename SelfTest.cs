@@ -59,7 +59,7 @@ Log("PASS " + name + (detail.Length > 0? " | " + detail: ""));
 catch (Exception ex)
 {
 _failed++;
-Log("FAIL " + name + " | " + ex.GetType().Name + ": " + ex.Message);
+Log("FAIL " + name + " | " + ex);
 }
 }
 

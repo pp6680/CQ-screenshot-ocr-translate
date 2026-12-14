@@ -107,7 +107,7 @@ namespace TrOCR
 			imagelist = new List<Image>();
 
 			// 从配置文件读取记录数目并初始化笔记数组
-			StaticValue.NoteCount = Convert.ToInt32(IniHelper.GetValue("配置", "记录数目"));
+			StaticValue.NoteCount = IniHelper.GetInt("配置", "记录数目", 20);
 			baidu_flags = "";
 			esc = "";
 			voice_count = 0;
