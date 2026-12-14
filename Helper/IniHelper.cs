@@ -5,167 +5,106 @@ using System.Text;
 
 namespace TrOCR.Helper
 {
+    /// <summary>
+    /// 提供对INI配置文件的读写操作的辅助类。
+    /// 使用 Unicode 版 Profile API：中文节名/键名在非中文系统上不会被压成问号互相覆盖
+    /// （旧版 ANSI 接口在英文系统上把每个汉字都变成 ?，同长度的键会串值）。
+    /// 新建的 config.ini 写 UTF-16LE BOM；已有的 ANSI 配置文件保持原样读写，兼容老用户。
+    /// </summary>
+    public static class IniHelper
+    {
+        [DllImport("kernel32", CharSet = CharSet.Unicode)]
+        private static extern int GetPrivateProfileString(string sectionName, string key, string defaultValue, StringBuilder returnBuffer, int size, string filePath);
 
-	/// <summary>
-	/// 提供对INI配置文件的读写操作的辅助类
-	/// </summary>
-	public static class IniHelper
-	{
+        [DllImport("kernel32", CharSet = CharSet.Unicode)]
+        private static extern int WritePrivateProfileString(string sectionName, string key, string value, string filePath);
 
-		/// <summary>
-		/// 从INI配置文件中读取指定节和键的字符串值
-		/// </summary>
-		/// <param name="sectionName">INI节名称</param>
-		/// <param name="key">键名</param>
-		/// <param name="defaultValue">默认值，当找不到指定的节或键时返回该值</param>
-		/// <param name="returnBuffer">用于接收读取数据的字节数组缓冲区</param>
-		/// <param name="size">缓冲区大小</param>
-		/// <param name="filePath">INI文件完整路径</param>
-		/// <returns>返回实际读取到的字符数</returns>
-		[DllImport("kernel32")]
-		public static extern int GetPrivateProfileString(string sectionName, string key, string defaultValue, byte[] returnBuffer, int size, string filePath);
+        private const string MissingSentinel = "__TROCR_MISSING__";
 
-		/// <summary>
-		/// 将字符串写入INI配置文件中指定的节和键
-		/// </summary>
-		/// <param name="sectionName">INI节名称</param>
-		/// <param name="key">键名</param>
-		/// <param name="value">要写入的值</param>
-		/// <param name="filePath">INI文件完整路径</param>
-		/// <returns>操作成功返回非零值，失败返回0</returns>
-		[DllImport("kernel32")]
-		public static extern long WritePrivateProfileString(string sectionName, string key, string value, string filePath);
+        private static string ConfigPath
+        {
+            get { return AppDomain.CurrentDomain.BaseDirectory + "Data\\config.ini"; }
+        }
 
-		/// <summary>
-		/// 从配置文件中获取指定节和键的值
-		/// </summary>
-		/// <param name="sectionName">节名称</param>
-		/// <param name="key">键名称</param>
-		/// <returns>返回获取到的值，如果发生错误则返回"发生错误"</returns>
-		public static string GetValue(string sectionName, string key)
-		{
-			var text = AppDomain.CurrentDomain.BaseDirectory + "Data\\config.ini";
-			var flag = !File.Exists(text);
-			var flag2 = flag;
-			var flag3 = flag2;
-			var flag4 = flag3;
-			var flag5 = flag4;
-			var flag6 = flag5;
-			if (flag6)
-			{
-				using (File.Create(text))
-				{
-				}
-			}
-			var array = new byte[2048];
-			// 调用Windows API函数从INI配置文件中读取指定节和键的值
-			// GetPrivateProfileString()参数说明:
-			// sectionName: 节名称
-			// key: 键名称
-			// "发生错误": 默认值，当读取失败时返回此值
-			// array: 用于接收返回值的字节数组缓冲区
-			// 999: 缓冲区大小
-			// text: INI配置文件的完整路径
-			// 缺失标记用纯 ASCII：非中文系统上 Encoding.Default 不是 GBK，
-			// 用中文作默认值读回来会变乱码，导致“发生错误”判断失效、配置解析抛异常
-			var privateProfileString = GetPrivateProfileString(sectionName, key, "__TROCR_MISSING__", array, 999, text);
-			var result = Encoding.Default.GetString(array, 0, privateProfileString);
-			return result == "__TROCR_MISSING__" ? "发生错误" : result;
-		}
+        private static void EnsureFile(string filePath)
+        {
+            var dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            if (!File.Exists(filePath) || new FileInfo(filePath).Length == 0)
+            {
+                // UTF-16LE BOM，让 Unicode Profile API 以 Unicode 方式存储中文节名/键名
+                File.WriteAllBytes(filePath, new byte[] { 0xFF, 0xFE });
+            }
+        }
 
-		/// <summary>
-		/// 读取布尔配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
-		/// </summary>
-		public static bool GetBool(string sectionName, string key, bool defaultValue)
-		{
-			var value = GetValue(sectionName, key);
-			bool parsed;
-			return bool.TryParse(value, out parsed) ? parsed : defaultValue;
-		}
+        internal static string GetValueFrom(string sectionName, string key, string filePath)
+        {
+            EnsureFile(filePath);
+            var buffer = new StringBuilder(2048);
+            GetPrivateProfileString(sectionName, key, MissingSentinel, buffer, buffer.Capacity, filePath);
+            var result = buffer.ToString();
+            return result == MissingSentinel ? "发生错误" : result;
+        }
 
-		/// <summary>
-		/// 读取整数配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
-		/// </summary>
-		public static int GetInt(string sectionName, string key, int defaultValue)
-		{
-			var value = GetValue(sectionName, key);
-			int parsed;
-			return int.TryParse(value, out parsed) ? parsed : defaultValue;
-		}
+        internal static bool SetValueTo(string sectionName, string key, string value, string filePath)
+        {
+            EnsureFile(filePath);
+            return WritePrivateProfileString(sectionName, key, value, filePath) > 0;
+        }
 
-		/// <summary>
-		/// 设置配置文件中指定节和键的值
-		/// </summary>
-		/// <param name="sectionName">节名称</param>
-		/// <param name="key">键名称</param>
-		/// <param name="value">要设置的值</param>
-		/// <returns>设置成功返回true，否则返回false</returns>
-		public static bool SetValue(string sectionName, string key, string value)
-		{
-			var text = AppDomain.CurrentDomain.BaseDirectory + "Data\\config.ini";
-			var flag = !File.Exists(text);
-			var flag2 = flag;
-			var flag3 = flag2;
-			var flag4 = flag3;
-			var flag5 = flag4;
-			var flag6 = flag5;
-			if (flag6)
-			{
-				using (File.Create(text))
-				{
-				}
-			}
-			bool result;
-			try
-			{
-				result = ((int)WritePrivateProfileString(sectionName, key, value, text) > 0);
-			}
-			catch (Exception ex)
-			{
-				throw ex;
-			}
-			return result;
-		}
+        /// <summary>
+        /// 从配置文件中获取指定节和键的值，缺失时返回"发生错误"
+        /// </summary>
+        public static string GetValue(string sectionName, string key)
+        {
+            return GetValueFrom(sectionName, key, ConfigPath);
+        }
 
-		/// <summary>
-		/// 从配置文件中移除指定节
-		/// </summary>
-		/// <param name="sectionName">要移除的节名称</param>
-		/// <param name="filePath">配置文件路径</param>
-		/// <returns>移除成功返回true，否则返回false</returns>
-		public static bool RemoveSection(string sectionName, string filePath)
-		{
-			bool result;
-			try
-			{
-				result = ((int)WritePrivateProfileString(sectionName, null, "", filePath) > 0);
-			}
-			catch (Exception ex)
-			{
-				throw ex;
-			}
-			return result;
-		}
+        /// <summary>
+        /// 设置配置文件中指定节和键的值
+        /// </summary>
+        public static bool SetValue(string sectionName, string key, string value)
+        {
+            return SetValueTo(sectionName, key, value, ConfigPath);
+        }
 
-		/// <summary>
-		/// 从配置文件中移除指定节中的键
-		/// </summary>
-		/// <param name="sectionName">节名称</param>
-		/// <param name="key">要移除的键名称</param>
-		/// <param name="filePath">配置文件路径</param>
-		/// <returns>移除成功返回true，否则返回false</returns>
-		public static bool RemoveKey(string sectionName, string key, string filePath)
-		{
-			bool result;
-			try
-			{
-				result = ((int)WritePrivateProfileString(sectionName, key, null, filePath) > 0);
-			}
-			catch (Exception ex)
-			{
-				throw ex;
-			}
-			return result;
-		}
-	}
+        /// <summary>
+        /// 读取布尔配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
+        /// </summary>
+        public static bool GetBool(string sectionName, string key, bool defaultValue)
+        {
+            bool parsed;
+            return bool.TryParse(GetValue(sectionName, key), out parsed) ? parsed : defaultValue;
+        }
+
+        /// <summary>
+        /// 读取整数配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
+        /// </summary>
+        public static int GetInt(string sectionName, string key, int defaultValue)
+        {
+            int parsed;
+            return int.TryParse(GetValue(sectionName, key), out parsed) ? parsed : defaultValue;
+        }
+
+        /// <summary>
+        /// 从配置文件中移除指定节
+        /// </summary>
+        public static bool RemoveSection(string sectionName, string filePath)
+        {
+            EnsureFile(filePath);
+            return WritePrivateProfileString(sectionName, null, "", filePath) > 0;
+        }
+
+        /// <summary>
+        /// 从配置文件中移除指定节中的键
+        /// </summary>
+        public static bool RemoveKey(string sectionName, string key, string filePath)
+        {
+            EnsureFile(filePath);
+            return WritePrivateProfileString(sectionName, key, null, filePath) > 0;
+        }
+    }
 }
