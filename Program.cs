@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -9,9 +10,14 @@ namespace CQApp
 {
     internal static class Program
     {
+        [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
         [STAThread]
         private static int Main(string[] args)
         {
+            try { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
+            catch { try { SetProcessDPIAware(); } catch { } }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             foreach (var arg in args)

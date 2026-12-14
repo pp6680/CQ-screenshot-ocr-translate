@@ -68,6 +68,16 @@ namespace CQApp
                     Assert(texts.Contains(need), "设置页缺少「" + need + "」");
                 var save = controls.First(c => c.Text == "保存");
                 Assert(save.Visible && save.Width >= 80, "保存按钮不可见");
+                var saveScreen = save.PointToScreen(Point.Empty);
+                var formScreen = form.PointToScreen(Point.Empty);
+                Assert(saveScreen.Y + save.Height <= formScreen.Y + form.ClientSize.Height, "保存按钮超出窗口底部");
+                var boxes = controls.OfType<TextBox>().ToList();
+                Assert(boxes.Count >= 3, "快捷键输入框不足");
+                boxes[0].Focus();
+                Pump(150);
+                SendKeys.SendWait("{F2}");
+                Pump(250);
+                Assert(boxes[0].Text == "F2", "快捷键修改失效，实际=" + boxes[0].Text);
                 SaveForm(form, "settings.png");
                 form.Close();
                 Pump(200);
@@ -138,7 +148,18 @@ namespace CQApp
                 return "识别到: " + all;
             });
 
-            Check("纯文字识别结果窗复制", () =>
+            Check("内置识别引擎（不依赖系统）", () =>
+{
+var lines = OcrService.RecognizeTesseract(testImage);
+var all = string.Join(" | ", lines.Select(l => l.Text));
+Log("INFO 内置引擎结果: " + all);
+Assert(lines.Count > 0, "内置引擎无结果");
+Assert(all.IndexOf("Hello", StringComparison.OrdinalIgnoreCase) >= 0, "内置引擎英文未识别: " + all);
+Assert(all.IndexOf("mundo", StringComparison.OrdinalIgnoreCase) >= 0, "内置引擎葡语未识别: " + all);
+return "内置引擎识别到: " + all;
+});
+
+Check("纯文字识别结果窗复制", () =>
             {
                 var form = new OcrResultForm("纯文字识别测试文本");
                 form.Show();
