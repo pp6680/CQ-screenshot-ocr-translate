@@ -1,0 +1,51 @@
+name: SelfTest (Windows)
+
+on:
+  push:
+    branches:
+      - 'test/**'
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore packages
+        run: nuget restore TrOCR.sln
+
+      - name: Build x64 Release
+        run: msbuild TrOCR.csproj /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Run self test
+        shell: pwsh
+        run: |
+          $exe = "bin\x64\Release\传奇出海OCR翻译.exe"
+          if (-not (Test-Path $exe)) { throw "exe not found: $exe" }
+          $out = Join-Path $PWD "selftest-out"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=$out" -WorkingDirectory "bin\x64\Release" -PassThru
+          if (-not $p.WaitForExit(180000)) {
+            $p.Kill()
+            throw "selftest timed out after 180s"
+          }
+          Write-Host "exit code: $($p.ExitCode)"
+          if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
+          if ($p.ExitCode -ne 0) { throw "selftest failed with exit code $($p.ExitCode)" }
+
+      - name: Upload self test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-out
+          path: selftest-out
+          if-no-files-found: warn
