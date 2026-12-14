@@ -371,11 +371,14 @@ mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, IntPtr.Zero);
 Thread.Sleep(1000);
 SaveDesktop("capture-selected.png");
 SendKeys.SendWait("{ENTER}");
-Thread.Sleep(1200);
+Thread.Sleep(1500);
 SaveDesktop("capture-action-bar.png");
+for (var i = 0; i < 8; i++)
+{
 SendKeys.SendWait("{ENTER}");
-Thread.Sleep(800);
+Thread.Sleep(900);
 SaveDesktop("capture-confirmed.png");
+}
 }
 catch (Exception ex)
 {

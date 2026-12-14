@@ -50,7 +50,7 @@ namespace TrOCR
                 var btn = new Button { Text = name, Width = name.Length > 2 ? 96 : 72, Height = 32 };
                 var captured = name;
                 btn.Click += (s, e) => { Action = captured; DialogResult = DialogResult.OK; Close(); };
-                if (name == "复制") AcceptButton = btn;
+                if (name == "复制") { AcceptButton = btn; Shown += (ss, ee) => btn.Focus(); }
                 bar.Controls.Add(btn);
             }
             ClientSize = new Size(520, 252);
