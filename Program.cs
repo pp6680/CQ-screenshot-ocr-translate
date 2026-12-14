@@ -210,6 +210,13 @@ namespace TrOCR
                     CommonHelper.SetProcessDPIAware();
                 }
 
+                // 【传奇出海】自动自测模式：逐项验证三个截图功能，结果写 selftest-results.txt 后退出
+                if (args.Length != 0 && System.Array.IndexOf(args, "--selftest") >= 0)
+                {
+                    Environment.ExitCode = SelfTest.Run(args);
+                    return;
+                }
+
                 // 处理启动参数
                 if (args.Length != 0 && args[0] == "更新")
                 {
@@ -629,6 +636,7 @@ namespace TrOCR
                 IniHelper.SetValue("快捷键", "静默识别", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "输入翻译", "请按下快捷键");
                 IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
+                IniHelper.SetValue("快捷键", "截图", "F1");
                 IniHelper.SetValue("密钥_百度", "secret_id", "YsZKG1wha34PlDOPYaIrIIKO");
                 IniHelper.SetValue("密钥_百度", "secret_key", "HPRZtdOHrdnnETVsZM2Nx7vbDkMfxrkD");
                 IniHelper.SetValue("代理", "代理类型", "系统代理");
@@ -754,6 +762,12 @@ namespace TrOCR
             if (IniHelper.GetValue("快捷键", "截图翻译") == "发生错误")
             {
                 IniHelper.SetValue("快捷键", "截图翻译", "Ctrl+Alt+D");
+            }
+
+            // 截图快捷键：老版本配置里没有这一项，补默认 F1（仿 Snipaste）
+            if (IniHelper.GetValue("快捷键", "截图") == "发生错误")
+            {
+                IniHelper.SetValue("快捷键", "截图", "F1");
             }
 
 

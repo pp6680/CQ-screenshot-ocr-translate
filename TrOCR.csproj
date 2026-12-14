@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- <Import Project="packages\Sdcb.PaddleInference.runtime.win64.openblas-noavx.3.1.0.54\build\net45\Sdcb.PaddleInference.runtime.win64.openblas-noavx.props" Condition="Exists('packages\Sdcb.PaddleInference.runtime.win64.openblas-noavx.3.1.0.54\build\net45\Sdcb.PaddleInference.runtime.win64.openblas-noavx.props') And '$(Platform)' == 'x64'" /> -->
   <!-- <Import Project="packages\OpenCvSharp4.runtime.win.4.11.0.20250507\build\net48\OpenCvSharp4.runtime.win.props" Condition="Exists('packages\OpenCvSharp4.runtime.win.4.11.0.20250507\build\net48\OpenCvSharp4.runtime.win.props') And '$(Platform)' == 'x64'" /> -->
@@ -403,6 +403,7 @@
       <DependentUpon>Messageload.cs</DependentUpon>
     </Compile>
     <Compile Include="Program.cs" />
+    <Compile Include="SelfTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Properties\Resources.Designer.cs">
       <DependentUpon>Resources.resx</DependentUpon>

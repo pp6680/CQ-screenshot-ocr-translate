@@ -20,6 +20,7 @@ namespace TrOCR
     {
         private const string NotSet = "请按下快捷键";
 
+        private readonly TextBox _txtScreenshotKey;
         private readonly TextBox _txtOcrKey;
         private readonly TextBox _txtTransKey;
         private readonly ComboBox _cmbEngine;
@@ -50,7 +51,7 @@ namespace TrOCR
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = new Font("微软雅黑", 9.5F);
-            ClientSize = new Size(470, 380);
+            ClientSize = new Size(470, 416);
             BackColor = Color.White;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -61,9 +62,10 @@ namespace TrOCR
                 Padding = new Padding(18, 16, 18, 6),
                 AutoSize = true
             };
-            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
+            _txtScreenshotKey = MakeHotkeyBox();
             _txtOcrKey = MakeHotkeyBox();
             _txtTransKey = MakeHotkeyBox();
             _cmbEngine = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
@@ -83,7 +85,8 @@ namespace TrOCR
             keyRow.Controls.Add(_txtApiKey, 0, 0);
             keyRow.Controls.Add(chkShow, 1, 0);
 
-            AddRow(table, "文字识别快捷键", _txtOcrKey);
+            AddRow(table, "截图快捷键", _txtScreenshotKey);
+            AddRow(table, "截图文字识别快捷键", _txtOcrKey);
             AddRow(table, "截图翻译快捷键", _txtTransKey);
             AddRow(table, "翻译引擎", _cmbEngine);
             AddRow(table, "翻译成", _cmbTarget);
@@ -93,7 +96,7 @@ namespace TrOCR
 
             var tip = new Label
             {
-                Text = "快捷键：点输入框后直接按组合键，按退格键清空。\r\n截图翻译：框选后译文直接覆盖在原文上，Esc 关闭，右键可复制。",
+                Text = "快捷键：点输入框后直接按组合键，按退格键清空。\r\n截图：框选后复制图片，工具栏可贴图或保存。截图翻译：译文覆盖在原文上，Esc 关闭。",
                 ForeColor = Color.Gray,
                 AutoSize = false,
                 Dock = DockStyle.Top,
@@ -176,6 +179,7 @@ namespace TrOCR
 
         private void LoadValues()
         {
+            _txtScreenshotKey.Text = string.IsNullOrEmpty(Ini("快捷键", "截图")) ? NotSet : Ini("快捷键", "截图");
             _txtOcrKey.Text = string.IsNullOrEmpty(Ini("快捷键", "文字识别")) ? NotSet : Ini("快捷键", "文字识别");
             _txtTransKey.Text = string.IsNullOrEmpty(Ini("快捷键", "截图翻译")) ? NotSet : Ini("快捷键", "截图翻译");
 
@@ -203,9 +207,11 @@ namespace TrOCR
 
         private void Save()
         {
-            if (_txtOcrKey.Text != NotSet && _txtOcrKey.Text == _txtTransKey.Text)
+            var hotkeys = new[] { _txtScreenshotKey.Text, _txtOcrKey.Text, _txtTransKey.Text }
+                .Where(x => x != NotSet).ToList();
+            if (hotkeys.Count != hotkeys.Distinct().Count())
             {
-                MessageBox.Show(this, "文字识别和截图翻译不能用同一个快捷键。", "提示");
+                MessageBox.Show(this, "截图、截图文字识别和截图翻译不能用同一个快捷键。", "提示");
                 return;
             }
             int engine = _cmbEngine.SelectedIndex;
@@ -216,6 +222,7 @@ namespace TrOCR
                 return;
             }
 
+            IniHelper.SetValue("快捷键", "截图", _txtScreenshotKey.Text);
             IniHelper.SetValue("快捷键", "文字识别", _txtOcrKey.Text);
             IniHelper.SetValue("快捷键", "截图翻译", _txtTransKey.Text);
             IniHelper.SetValue("简洁设置", "目标语言", TargetCodes[Math.Max(0, _cmbTarget.SelectedIndex)]);

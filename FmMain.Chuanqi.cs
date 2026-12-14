@@ -81,8 +81,58 @@ namespace TrOCR
                 overlay.SetTranslation(result);
         }
 
+        /// <summary>
+        /// 截图模式下框选结果的映射：普通确认和识别类按钮（百度/拆分/合并/区域多选/复制）
+        /// 一律变成“截图”（复制图片到剪贴板）；贴图/保存/取色/高级截图照常；
+        /// 自动保存未开启时点自动保存也按复制处理，避免掉进 OCR 流程。
+        /// </summary>
+        internal string ApplyScreenshotModeFlag(string modeFlag, bool hasImage)
+        {
+            if (!hasImage) return modeFlag;
+            if (IsPlainCaptureFlag(modeFlag)
+                || modeFlag == "复制" || modeFlag == "百度" || modeFlag == "拆分"
+                || modeFlag == "合并" || modeFlag == "区域多选"
+                || ((modeFlag == "自动保存" || modeFlag == "多区域自动保存")
+                    && IniHelper.GetValue("配置", "自动保存") != "True"))
+            {
+                return "截图";
+            }
+            return modeFlag;
+        }
+
+        // ===== 自测模式（--selftest）用的内部入口，正常运行不会调用 =====
+        internal string[] SelfTestTrayMenuTexts()
+        {
+            var texts = new List<string>();
+            if (minico != null && minico.ContextMenu != null)
+            {
+                foreach (MenuItem item in minico.ContextMenu.MenuItems) texts.Add(item.Text);
+            }
+            return texts.ToArray();
+        }
+
+        internal string SelfTestApplyScreenshotMode(string modeFlag, bool hasImage)
+        {
+            return ApplyScreenshotModeFlag(modeFlag, hasImage);
+        }
+
+        internal void SelfTestStartScreenshot()
+        {
+            trayScreenshotClick(null, EventArgs.Empty);
+        }
+
+        /// <summary>托盘“截图”：仿 Snipaste，框选后复制到剪贴板，工具栏可贴图/保存/标注，不做识别</summary>
+        private void trayScreenshotClick(object sender, EventArgs e)
+        {
+            isScreenshotMode = true;
+            isScreenshotTranslateMode = false;
+            isSilentMode = false;
+            MainOCRQuickScreenShots();
+        }
+
         private void trayOcrClick(object sender, EventArgs e)
         {
+            isScreenshotMode = false;
             isScreenshotTranslateMode = false;
             isSilentMode = false;
             MainOCRQuickScreenShots();
@@ -91,7 +141,7 @@ namespace TrOCR
         /// <summary>托盘“设置”：打开简洁设置；点“高级设置”则打开原版完整设置</summary>
         public void tray_SimpleSet_Click(object sender, EventArgs e)
         {
-            int[] ids = { 200, 205, 206, 235, 240, 250, 260 };
+            int[] ids = { 200, 205, 206, 235, 240, 250, 260, 270 };
             foreach (var id in ids) HelpWin32.UnregisterHotKey(Handle, id);
 
             DialogResult dr;
@@ -138,7 +188,7 @@ namespace TrOCR
             {
                 Tuple.Create("文字识别", 200), Tuple.Create("翻译文本", 205), Tuple.Create("记录界面", 206),
                 Tuple.Create("识别界面", 235), Tuple.Create("输入翻译", 240), Tuple.Create("静默识别", 250),
-                Tuple.Create("截图翻译", 260)
+                Tuple.Create("截图翻译", 260), Tuple.Create("截图", 270)
             };
             foreach (var m in map)
             {

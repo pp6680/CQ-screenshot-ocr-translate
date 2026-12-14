@@ -58,6 +58,7 @@ namespace TrOCR
  		private bool isOriginalTextHidden = false; // 新增：用于跟踪原文窗口的显隐状态
 
 		private bool isScreenshotTranslateMode = false; // 【新增】截图翻译模式标志
+		private bool isScreenshotMode = false; // 【传奇出海】截图模式标志（仿 Snipaste，只截图不识别）
 
 		// private DataTable lastRecognizedTable; // 存储最近一次识别的表格数据，不再需要
 		private List<string> lastRecognizedHeader; // 新增
@@ -579,6 +580,9 @@ namespace TrOCR
 				}
 				if (m.Msg == 786 && m.WParam.ToInt32() == 200)
 				{
+					isScreenshotMode = false;
+					isScreenshotTranslateMode = false;
+					isSilentMode = false;
 					HelpWin32.UnregisterHotKey(Handle, 205);
 					menu.Hide();
 					RichBoxBody.Hide = "";
@@ -644,6 +648,10 @@ namespace TrOCR
 				{
 					trayScreenshotTranslateClick(null, null);
 				}
+				if (m.Msg == 786 && m.WParam.ToInt32() == 270)
+				{
+					trayScreenshotClick(null, null);
+				}
 				base.WndProc(ref m);
 				return;
 			}
@@ -701,7 +709,8 @@ namespace TrOCR
 				var menuItems = new[]
 				{
 					// 【传奇出海】精简托盘菜单
-					new MenuItem("文字识别", trayOcrClick),
+					new MenuItem("截图", trayScreenshotClick),
+					new MenuItem("截图文字识别", trayOcrClick),
 					new MenuItem("截图翻译", trayScreenshotTranslateClick),
 					new MenuItem("输入翻译", trayInputTranslateClick),
 					new MenuItem("显示", trayShowClick),
@@ -813,6 +822,8 @@ namespace TrOCR
 		/// </summary>
 		public void MainSilentOcr()
 		{
+		    isScreenshotMode = false;
+		    isScreenshotTranslateMode = false;
 		    isSilentMode = true;
 		    MainOCRQuickScreenShots();
 		}
@@ -850,6 +861,7 @@ namespace TrOCR
 		private void trayScreenshotTranslateClick(object sender, EventArgs e)
 		{
 		    // 1. 激活截图翻译模式标志
+		    isScreenshotMode = false;
 		    isScreenshotTranslateMode = true;
 
 		    // 2. （可选但推荐）确保其他模式的标志是关闭的，避免冲突
@@ -2274,6 +2286,7 @@ namespace TrOCR
 			loadHotkey("快捷键", "输入翻译", 240);
 			loadHotkey("快捷键", "静默识别", 250);
 			loadHotkey("快捷键", "截图翻译", 260);
+			loadHotkey("快捷键", "截图", 270);
 
 			// --- 加载OCR密钥 ---
 			// 加载百度OCR密钥
@@ -2375,6 +2388,7 @@ namespace TrOCR
 			HelpWin32.UnregisterHotKey(Handle, 240);
 			HelpWin32.UnregisterHotKey(Handle, 250);
 			HelpWin32.UnregisterHotKey(Handle, 260);
+			HelpWin32.UnregisterHotKey(Handle, 270);
 			
 
 			WindowState = FormWindowState.Minimized;
@@ -2454,6 +2468,12 @@ namespace TrOCR
 				{
 					var value5 = IniHelper.GetValue("快捷键", "截图翻译");
 					SetHotkey("None", "", value5, 260);
+				}
+				if (IniHelper.GetValue("快捷键", "截图") != "请按下快捷键"
+					&& IniHelper.GetValue("快捷键", "截图") != "发生错误")
+				{
+					var value6 = IniHelper.GetValue("快捷键", "截图");
+					SetHotkey("None", "", value6, 270);
 				}
 				// --- 重新加载所有API密钥 ---
 				// --- 加载OCR密钥 ---
@@ -4259,8 +4279,14 @@ namespace TrOCR
 		/// </summary>
 		public void MainOCRQuickScreenShots()
 		{
-			// 如果正在截图则直接返回
-			if (StaticValue.IsCapture) return;
+			// 如果正在截图则直接返回，并清掉本次请求的模式标志，避免影响下一次截图
+			if (StaticValue.IsCapture)
+			{
+				isScreenshotMode = false;
+				isScreenshotTranslateMode = false;
+				isSilentMode = false;
+				return;
+			}
             // 【新增】进入截图模式前，停止所有翻译定时器
             if (translationTimer != null) translationTimer.Stop();
             try
@@ -4360,6 +4386,14 @@ namespace TrOCR
 					}
 				}
 				
+				// 【传奇出海】截图模式（仿 Snipaste）：普通确认直接复制截图到剪贴板；
+				// 工具栏的贴图/保存/自动保存/取色照常生效，识别类按钮（百度/拆分/合并/区域多选）不触发识别
+				if (isScreenshotMode)
+				{
+					isScreenshotMode = false;
+					modeFlag = ApplyScreenshotModeFlag(modeFlag, image_screen != null);
+				}
+
 				// 【传奇出海】截图翻译：原位覆盖译文（仿有道），成功则直接结束，不弹文本窗口
 				if (isScreenshotTranslateMode && image_screen != null && IsPlainCaptureFlag(modeFlag)
 				    && IniHelper.GetValue("截图翻译", "原位覆盖") != "False")
@@ -4587,8 +4621,11 @@ namespace TrOCR
 			}
 			catch
 			{
-				// 发生异常时确保退出截图状态
+				// 发生异常时确保退出截图状态，并清掉模式标志避免下一次截图串模式
 				StaticValue.IsCapture = false;
+				isScreenshotMode = false;
+				isScreenshotTranslateMode = false;
+				isSilentMode = false;
 			}
 		}
 
@@ -7299,6 +7336,9 @@ namespace TrOCR
         {
             // 如果有 2 次或更多点击，判定为“双击”
             // (这里我们执行原 tray_double_Click 的逻辑)
+            isScreenshotMode = false;
+            isScreenshotTranslateMode = false;
+            isSilentMode = false;
             HelpWin32.UnregisterHotKey(Handle, 205);
             menu.Hide();
             RichBoxBody.Hide = "";
