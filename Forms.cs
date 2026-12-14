@@ -91,7 +91,7 @@ namespace CQApp
         public SettingsForm(AppConfig config)
         {
             _config = config;
-            Text = "设置";
+            Text = "设置（新版）";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -145,14 +145,15 @@ namespace CQApp
                 Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 BackColor = Theme.Card
             };
-            var btnSave = Theme.PrimaryButton("保存"); btnSave.Width = 100; btnSave.Height = 34;
-            var btnCancel = Theme.NormalButton("取消"); btnCancel.Width = 100; btnCancel.Height = 34; btnCancel.DialogResult = DialogResult.Cancel;
-            btnSave.Location = new Point(ClientSize.Width - 20 - 100 - 12 - 100, 12);
-            btnCancel.Location = new Point(ClientSize.Width - 20 - 100, 12);
-            btnSave.Anchor = btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            var btnSave = Theme.PrimaryButton("保存"); btnSave.Width = 120; btnSave.Height = 40;
+            var btnCancel = Theme.NormalButton("取消"); btnCancel.Width = 120; btnCancel.Height = 40; btnCancel.DialogResult = DialogResult.Cancel;
+            btnSave.Location = new Point(260, 9);
+            btnCancel.Location = new Point(392, 9);
             btnSave.Click += (s, e) => Save();
             bottom.Controls.Add(btnSave);
             bottom.Controls.Add(btnCancel);
+            btnSave.BringToFront();
+            btnCancel.BringToFront();
 
             Controls.Add(tip);
             Controls.Add(table);
