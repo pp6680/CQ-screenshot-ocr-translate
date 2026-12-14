@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -66,8 +66,21 @@ namespace TrOCR.Helper
 			// array: 用于接收返回值的字节数组缓冲区
 			// 999: 缓冲区大小
 			// text: INI配置文件的完整路径
-			var privateProfileString = GetPrivateProfileString(sectionName, key, "发生错误", array, 999, text);
-			return Encoding.Default.GetString(array, 0, privateProfileString);
+			// 缺失标记用纯 ASCII：非中文系统上 Encoding.Default 不是 GBK，
+			// 用中文作默认值读回来会变乱码，导致“发生错误”判断失效、配置解析抛异常
+			var privateProfileString = GetPrivateProfileString(sectionName, key, "__TROCR_MISSING__", array, 999, text);
+			var result = Encoding.Default.GetString(array, 0, privateProfileString);
+			return result == "__TROCR_MISSING__" ? "发生错误" : result;
+		}
+
+		/// <summary>
+		/// 读取布尔配置：缺失或值损坏时返回默认值，绝不抛异常导致启动失败
+		/// </summary>
+		public static bool GetBool(string sectionName, string key, bool defaultValue)
+		{
+			var value = GetValue(sectionName, key);
+			bool parsed;
+			return bool.TryParse(value, out parsed) ? parsed : defaultValue;
 		}
 
 		/// <summary>
