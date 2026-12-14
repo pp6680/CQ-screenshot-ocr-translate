@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -153,6 +154,88 @@ namespace CQApp
         }
 
         public static async Task<List<OcrLine>> RecognizeAsync(Bitmap image)
+        {
+            try
+            {
+                var lines = await RecognizeWindowsAsync(image);
+                if (lines.Count > 0) return lines;
+            }
+            catch { }
+            return RecognizeTesseract(image);
+        }
+
+        public static List<OcrLine> RecognizeTesseract(Bitmap image)
+        {
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            var exe = Path.Combine(baseDir, "tesseract", "tesseract.exe");
+            var tessdata = Path.Combine(baseDir, "tesseract", "tessdata");
+            if (!File.Exists(exe)) throw new Exception("识别引擎缺失，请重新下载完整软件包");
+            var temp = Path.Combine(Path.GetTempPath(), "cq_ocr_" + Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                image.Save(temp, ImageFormat.Png);
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = "\"" + temp + "\" stdout --tessdata-dir \"" + tessdata + "\" -l chi_sim+eng+por --psm 6 tsv",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    var output = proc.StandardOutput.ReadToEnd();
+                    proc.WaitForExit(60000);
+                    return ParseTsv(output);
+                }
+            }
+            finally { try { File.Delete(temp); } catch { } }
+        }
+
+        private static List<OcrLine> ParseTsv(string tsv)
+        {
+            var groups = new Dictionary<string, OcrLine>();
+            var order = new List<string>();
+            foreach (var raw in tsv.Split('\n'))
+            {
+                var cols = raw.TrimEnd('\r').Split('\t');
+                if (cols.Length < 12 || cols[0] != "5") continue;
+                var text = cols[11].Trim();
+                if (text.Length == 0) continue;
+                float conf;
+                if (float.TryParse(cols[10], out conf) && conf < 30) continue;
+                int left, top, width, height;
+                if (!int.TryParse(cols[6], out left) || !int.TryParse(cols[7], out top)
+                    || !int.TryParse(cols[8], out width) || !int.TryParse(cols[9], out height)) continue;
+                var key = cols[2] + "-" + cols[3] + "-" + cols[4];
+                OcrLine line;
+                if (!groups.TryGetValue(key, out line))
+                {
+                    line = new OcrLine { Text = text, Rect = new RectangleF(left, top, width, height) };
+                    groups[key] = line;
+                    order.Add(key);
+                }
+                else
+                {
+                    line.Text += (NeedsSpace(line.Text, text) ? " " : "") + text;
+                    var r = RectangleF.Union(line.Rect, new RectangleF(left, top, width, height));
+                    line.Rect = r;
+                }
+            }
+            var result = new List<OcrLine>();
+            foreach (var key in order) result.Add(groups[key]);
+            return result;
+        }
+
+        private static bool NeedsSpace(string a, string b)
+        {
+            if (a.Length == 0 || b.Length == 0) return false;
+            return a[a.Length - 1] < 128 && b[0] < 128;
+        }
+
+        private static async Task<List<OcrLine>> RecognizeWindowsAsync(Bitmap image)
         {
             var bitmap = await ToSoftwareBitmapAsync(image);
             var engines = new List<OcrEngine>();

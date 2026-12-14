@@ -99,12 +99,13 @@ namespace CQApp
             Font = new Font("微软雅黑", 10.5F);
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
-            ClientSize = new Size(520, 380);
+            ClientSize = new Size(540, 400);
+            AutoScaleMode = AutoScaleMode.Dpi;
 
             var table = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 230,
+                Height = 220,
                 ColumnCount = 2,
                 RowCount = 5,
                 Padding = new Padding(20, 16, 20, 0)
@@ -163,7 +164,9 @@ namespace CQApp
 
         private static TextBox HotkeyBox(string value)
         {
-            var box = new TextBox { Text = value, Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.White };
+            var box = new TextBox { Text = value, Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.White, Cursor = Cursors.Hand };
+            box.Click += (s, e) => box.Focus();
+            box.PreviewKeyDown += (s, e) => { e.IsInputKey = true; };
             box.KeyDown += (s, e) =>
             {
                 e.SuppressKeyPress = true;
