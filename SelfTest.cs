@@ -245,9 +245,16 @@ ocrLines = OcrHelper.WeChatLines(OcrHelper.ImgToBytes(testImage), 30000);
 }
 if (ocrLines == null || ocrLines.Count == 0)
 {
+try
+{
 var t = OcrHelper.WeChat(pngBytes);
 if (t.Wait(30000)) Log("INFO WeChat 文本接口结果: " + t.Result);
 else Log("INFO WeChat 文本接口 30 秒无返回");
+}
+catch (Exception ex)
+{
+Log("INFO WeChat 文本接口异常: " + ex.GetBaseException().Message);
+}
 }
 Assert(ocrLines != null && ocrLines.Count > 0, "OCR 没有返回任何行（看上方 INFO 诊断）");
 var all = string.Join(" ", ocrLines.Select(l => l.Text));
