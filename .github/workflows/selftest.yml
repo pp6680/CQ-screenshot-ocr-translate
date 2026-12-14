@@ -28,6 +28,17 @@ jobs:
       - name: Build x64 Release
         run: msbuild TrOCR.sln /p:Configuration=Release /p:Platform=x64
 
+      - name: Prepare WeChat OCR plugin path
+        shell: pwsh
+        run: |
+          $dst = Join-Path $env:APPDATA "Tencent\WeChat\XPlugin\Plugins\WeChatOCR"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "bin\x64\Release\wco_data\*" $dst -Recurse -Force
+          $ver = Join-Path $dst "1.0.0"
+          New-Item -ItemType Directory -Force $ver | Out-Null
+          Copy-Item "bin\x64\Release\wco_data\*" $ver -Recurse -Force
+          Get-ChildItem $dst -Recurse | Select-Object FullName
+
       - name: Run self test
         shell: pwsh
         run: |
