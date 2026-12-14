@@ -327,7 +327,13 @@ namespace CQApp
                 if (!string.IsNullOrWhiteSpace(r)) return r;
             }
             catch { }
-            return await BingAsync(text, targetLang);
+            try
+            {
+                var r = await BingAsync(text, targetLang);
+                if (!string.IsNullOrWhiteSpace(r)) return r;
+            }
+            catch { }
+            return await MyMemoryAsync(text, targetLang);
         }
 
         private static async Task<string> GoogleAsync(string text, string targetLang)
@@ -359,6 +365,17 @@ namespace CQApp
                 if (m.Success) return Regex.Unescape(m.Groups[1].Value);
                 throw new Exception("必应翻译无结果");
             }
+        }
+
+        private static async Task<string> MyMemoryAsync(string text, string targetLang)
+        {
+            var to = targetLang == "zh-CN" ? "zh-CN" : targetLang == "zh-TW" ? "zh-TW" : targetLang;
+            var url = "https://api.mymemory.translated.net/get?q=" + Uri.EscapeDataString(text)
+                + "&langpair=" + Uri.EscapeDataString("autodetect|" + to);
+            var json = await Http.GetStringAsync(url);
+            var m = Regex.Match(json, "\"translatedText\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            if (m.Success) return Regex.Unescape(m.Groups[1].Value);
+            throw new Exception("免费翻译无结果");
         }
 
         private static string ToJsonString(string s)
