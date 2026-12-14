@@ -12,6 +12,7 @@ namespace CQApp
         {
             bounds = SystemInformation.VirtualScreen;
             var bmp = new Bitmap(bounds.Width, bounds.Height);
+            bmp.SetResolution(96, 96);
             using (var g = Graphics.FromImage(bmp))
                 g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
             return bmp;
@@ -39,6 +40,7 @@ namespace CQApp
         public CaptureForm()
         {
             _screen = ScreenCapture.CaptureAll(out _bounds);
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             Bounds = _bounds;
@@ -50,9 +52,16 @@ namespace CQApp
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); } };
         }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            Bounds = _bounds;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.DrawImage(_screen, 0, 0);
+            e.Graphics.DrawImage(_screen, new Rectangle(0, 0, _bounds.Width, _bounds.Height),
+                0, 0, _screen.Width, _screen.Height, GraphicsUnit.Pixel);
             using (var dim = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
             {
                 if (_selection.Width > 0 && _selection.Height > 0)
@@ -186,6 +195,7 @@ namespace CQApp
 
         public PinForm(Bitmap image, Point location)
         {
+            AutoScaleMode = AutoScaleMode.None;
             BackgroundImage = image;
             BackgroundImageLayout = ImageLayout.Stretch;
             FormBorderStyle = FormBorderStyle.None;
@@ -292,7 +302,7 @@ namespace CQApp
             _canvas = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.FromArgb(240, 240, 240) };
             _canvas.Paint += (s, e) =>
             {
-                e.Graphics.DrawImage(_baseImage, 0, 0);
+                e.Graphics.DrawImage(_baseImage, new Rectangle(0, 0, _baseImage.Width, _baseImage.Height), 0, 0, _baseImage.Width, _baseImage.Height, GraphicsUnit.Pixel);
                 foreach (var shape in _shapes) DrawShape(e.Graphics, shape);
                 if (_current != null) DrawShape(e.Graphics, _current);
             };
@@ -409,7 +419,7 @@ namespace CQApp
             var bmp = new Bitmap(_baseImage.Width, _baseImage.Height);
             using (var g = Graphics.FromImage(bmp))
             {
-                g.DrawImage(_baseImage, 0, 0);
+                g.DrawImage(_baseImage, new Rectangle(0, 0, _baseImage.Width, _baseImage.Height), 0, 0, _baseImage.Width, _baseImage.Height, GraphicsUnit.Pixel);
                 foreach (var shape in _shapes) DrawShape(g, shape);
             }
             return bmp;
