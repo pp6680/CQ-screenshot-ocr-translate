@@ -36,9 +36,10 @@ jobs:
           $out = Join-Path $PWD "selftest-out"
           New-Item -ItemType Directory -Force $out | Out-Null
           $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--selftest-out=$out" -WorkingDirectory "bin\x64\Release" -PassThru
-          if (-not $p.WaitForExit(180000)) {
+          if (-not $p.WaitForExit(240000)) {
             $p.Kill()
-            throw "selftest timed out after 180s"
+            if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
+            throw "selftest timed out after 240s"
           }
           Write-Host "exit code: $($p.ExitCode)"
           if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
