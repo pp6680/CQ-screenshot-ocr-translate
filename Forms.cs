@@ -100,7 +100,7 @@ namespace CQApp
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
             ClientSize = new Size(540, 400);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.None;
 
             var table = new TableLayoutPanel
             {
@@ -138,7 +138,13 @@ namespace CQApp
                 Padding = new Padding(20, 4, 20, 0)
             };
 
-            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Theme.Card };
+            var bottom = new Panel
+            {
+                Location = new Point(0, ClientSize.Height - 58),
+                Size = new Size(ClientSize.Width, 58),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
+                BackColor = Theme.Card
+            };
             var btnSave = Theme.PrimaryButton("保存"); btnSave.Width = 100; btnSave.Height = 34;
             var btnCancel = Theme.NormalButton("取消"); btnCancel.Width = 100; btnCancel.Height = 34; btnCancel.DialogResult = DialogResult.Cancel;
             btnSave.Location = new Point(ClientSize.Width - 20 - 100 - 12 - 100, 12);
@@ -151,6 +157,7 @@ namespace CQApp
             Controls.Add(tip);
             Controls.Add(table);
             Controls.Add(bottom);
+            bottom.BringToFront();
             AcceptButton = btnSave;
             CancelButton = btnCancel;
         }

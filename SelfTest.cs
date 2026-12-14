@@ -59,7 +59,8 @@ namespace CQApp
 
             Check("设置页标签完整且有保存按钮", () =>
             {
-                var form = new SettingsForm(new AppConfig());
+                var cfg = new AppConfig();
+                var form = new SettingsForm(cfg);
                 form.Show();
                 Pump(300);
                 var controls = AllControls(form);
@@ -71,6 +72,8 @@ namespace CQApp
                 var saveScreen = save.PointToScreen(Point.Empty);
                 var formScreen = form.PointToScreen(Point.Empty);
                 Assert(saveScreen.Y + save.Height <= formScreen.Y + form.ClientSize.Height, "保存按钮超出窗口底部");
+                Assert(saveScreen.X >= formScreen.X && saveScreen.X + save.Width <= formScreen.X + form.ClientSize.Width, "保存按钮超出窗口左右");
+                Assert(saveScreen.Y >= formScreen.Y, "保存按钮在窗口上方");
                 var boxes = controls.OfType<TextBox>().ToList();
                 Assert(boxes.Count >= 3, "快捷键输入框不足");
                 boxes[0].Focus();
@@ -79,6 +82,9 @@ namespace CQApp
                 Pump(250);
                 Assert(boxes[0].Text == "F2", "快捷键修改失效，实际=" + boxes[0].Text);
                 SaveForm(form, "settings.png");
+                ((Button)save).PerformClick();
+                Pump(300);
+                Assert(cfg.ScreenshotHotkey == "F2", "保存后快捷键未生效，实际=" + cfg.ScreenshotHotkey);
                 form.Close();
                 Pump(200);
                 return "标签完整，保存/取消按钮可见";
@@ -130,6 +136,18 @@ namespace CQApp
                 foreach (var need in new[] { "矩形", "椭圆", "直线", "箭头", "画笔", "文字", "马赛克", "高亮", "撤销", "完成" })
                     Assert(texts.Contains(need), "标注缺少「" + need + "」");
                 SaveForm(form, "annotate.png");
+                using (var shot = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(shot, new Rectangle(0, 0, form.Width, form.Height));
+                    int dark = 0;
+                    for (int y = 60; y < shot.Height - 60; y += 4)
+                        for (int x = 10; x < shot.Width - 10; x += 4)
+                        {
+                            var px = shot.GetPixel(x, y);
+                            if (px.R < 80 && px.G < 80 && px.B < 80) dark++;
+                        }
+                    Assert(dark > 20, "标注窗不显示图片，暗像素=" + dark);
+                }
                 form.Close();
                 Pump(150);
                 return "标注工具齐全";
@@ -191,6 +209,22 @@ Assert(ov.Size == new Size(400, 200), "译文窗尺寸被放大 " + ov.Size);
 ov.Close();
 }
 return "框选层等于虚拟屏，译文窗位置尺寸精确";
+});
+
+Check("Snipaste式原地标注工具栏", () =>
+{
+using (var cap = new CaptureForm(true))
+{
+cap.Show(); Pump(300);
+cap.SelectForTest(new Rectangle(100, 100, 400, 250));
+Pump(300);
+var texts = AllControls(cap).Select(c => c.Text).ToList();
+foreach (var need in new[] { "矩形", "椭圆", "箭头", "画笔", "文字", "马赛克", "高亮", "撤销", "复制", "保存", "钉图", "取消" })
+Assert(texts.Contains(need), "工具栏缺少「" + need + "」");
+SaveForm(cap, "snipaste.png");
+cap.Close();
+}
+return "选区下方工具栏齐全，原地标注";
 });
 
 Check("免费翻译", () =>
