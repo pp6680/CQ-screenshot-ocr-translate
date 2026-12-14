@@ -59,7 +59,8 @@ namespace CQApp
 
             Check("设置页标签完整且有保存按钮", () =>
             {
-                var form = new SettingsForm(new AppConfig());
+                var cfg = new AppConfig();
+                var form = new SettingsForm(cfg);
                 form.Show();
                 Pump(300);
                 var controls = AllControls(form);
@@ -71,6 +72,8 @@ namespace CQApp
                 var saveScreen = save.PointToScreen(Point.Empty);
                 var formScreen = form.PointToScreen(Point.Empty);
                 Assert(saveScreen.Y + save.Height <= formScreen.Y + form.ClientSize.Height, "保存按钮超出窗口底部");
+                Assert(saveScreen.X >= formScreen.X && saveScreen.X + save.Width <= formScreen.X + form.ClientSize.Width, "保存按钮超出窗口左右");
+                Assert(saveScreen.Y >= formScreen.Y, "保存按钮在窗口上方");
                 var boxes = controls.OfType<TextBox>().ToList();
                 Assert(boxes.Count >= 3, "快捷键输入框不足");
                 boxes[0].Focus();
@@ -79,6 +82,9 @@ namespace CQApp
                 Pump(250);
                 Assert(boxes[0].Text == "F2", "快捷键修改失效，实际=" + boxes[0].Text);
                 SaveForm(form, "settings.png");
+                ((Button)save).PerformClick();
+                Pump(300);
+                Assert(cfg.ScreenshotHotkey == "F2", "保存后快捷键未生效，实际=" + cfg.ScreenshotHotkey);
                 form.Close();
                 Pump(200);
                 return "标签完整，保存/取消按钮可见";
