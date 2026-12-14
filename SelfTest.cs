@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using TrOCR.Helper;
 
@@ -226,10 +227,29 @@ return "剪贴板图片 900x320";
 List<OcrHelper.OcrLineBox> ocrLines = null;
 Check("截图文字识别（微信OCR引擎）", () =>
 {
-var bytes = OcrHelper.ImgToBytes(testImage);
-Assert(bytes!= null && bytes.Length > 0, "图片转字节失败");
-ocrLines = OcrHelper.WeChatLines(bytes, 30000);
-Assert(ocrLines!= null && ocrLines.Count > 0, "OCR 没有返回任何行（wco_data 是否齐全、CPU 是否支持 AVX2）");
+var wco = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wco_data");
+Log("INFO wco_data 存在=" + Directory.Exists(wco) + (Directory.Exists(wco)
+? " 文件=" + string.Join(",", Directory.GetFiles(wco, "*", SearchOption.AllDirectories).Select(f => f.Substring(wco.Length + 1)))
+: ""));
+byte[] pngBytes;
+using (var ms = new MemoryStream())
+{
+testImage.Save(ms, ImageFormat.Png);
+pngBytes = ms.ToArray();
+}
+ocrLines = OcrHelper.WeChatLines(pngBytes, 30000);
+if (ocrLines == null || ocrLines.Count == 0)
+{
+Log("INFO PNG 字节 OCR 无结果，改试 JPEG 字节");
+ocrLines = OcrHelper.WeChatLines(OcrHelper.ImgToBytes(testImage), 30000);
+}
+if (ocrLines == null || ocrLines.Count == 0)
+{
+var t = OcrHelper.WeChat(pngBytes);
+if (t.Wait(30000)) Log("INFO WeChat 文本接口结果: " + t.Result);
+else Log("INFO WeChat 文本接口 30 秒无返回");
+}
+Assert(ocrLines != null && ocrLines.Count > 0, "OCR 没有返回任何行（看上方 INFO 诊断）");
 var all = string.Join(" ", ocrLines.Select(l => l.Text));
 Assert(all.IndexOf("Hello", StringComparison.OrdinalIgnoreCase) >= 0
 || all.Contains("12345") || all.Contains("截图"),
