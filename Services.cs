@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Windows.Foundation;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
@@ -139,6 +140,18 @@ namespace CQApp
 
     public static class OcrService
     {
+        private static Task<T> ToTask<T>(IAsyncOperation<T> op)
+        {
+            var tcs = new TaskCompletionSource<T>();
+            op.Completed = (o, status) =>
+            {
+                if (status == AsyncStatus.Completed) tcs.TrySetResult(o.GetResults());
+                else if (status == AsyncStatus.Canceled) tcs.TrySetCanceled();
+                else tcs.TrySetException(new Exception("Windows OCR 操作失败"));
+            };
+            return tcs.Task;
+        }
+
         public static async Task<List<OcrLine>> RecognizeAsync(Bitmap image)
         {
             var bitmap = await ToSoftwareBitmapAsync(image);
@@ -165,7 +178,7 @@ namespace CQApp
             int bestScore = -1;
             foreach (var engine in engines)
             {
-                var result = await engine.RecognizeAsync(bitmap).AsTask();
+                var result = await ToTask(engine.RecognizeAsync(bitmap));
                 var lines = new List<OcrLine>();
                 int score = 0;
                 foreach (var line in result.Lines)
@@ -199,13 +212,13 @@ namespace CQApp
                 using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
                 {
                     writer.WriteBytes(ms.ToArray());
-                    await writer.StoreAsync().AsTask();
-                    await writer.FlushAsync().AsTask();
+                    await ToTask(writer.StoreAsync());
+                    await ToTask(writer.FlushAsync());
                     writer.DetachStream();
                 }
                 stream.Seek(0);
-                var decoder = await BitmapDecoder.CreateAsync(stream).AsTask();
-                return await decoder.GetSoftwareBitmapAsync().AsTask();
+                var decoder = await ToTask(BitmapDecoder.CreateAsync(stream));
+                return await ToTask(decoder.GetSoftwareBitmapAsync());
             }
         }
     }
