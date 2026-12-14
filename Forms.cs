@@ -32,7 +32,7 @@ namespace CQApp
     {
         public MainForm(Action onScreenshot, Action onOcr, Action onTranslate, Action onSetting)
         {
-            Text = "CQ截图识别翻译三合一";
+            Text = "截图翻译";
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -43,7 +43,7 @@ namespace CQApp
 
             var title = new Label
             {
-                Text = "CQ截图识别翻译三合一",
+                Text = "截图翻译",
                 Dock = DockStyle.Top,
                 Height = 56,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -91,7 +91,7 @@ namespace CQApp
         public SettingsForm(AppConfig config)
         {
             _config = config;
-            Text = "设置（新版）";
+            Text = "设置";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;

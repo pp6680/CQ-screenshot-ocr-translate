@@ -24,7 +24,7 @@ namespace CQApp
             {
                 if (arg == "--selftest") return SelfTest.Run(args);
             }
-            using (var mutex = new Mutex(true, "CQ截图识别翻译三合一", out bool created))
+            using (var mutex = new Mutex(true, "截图翻译", out bool created))
             {
                 if (!created) return 0;
                 Application.Run(new TrayApp());
@@ -81,7 +81,7 @@ namespace CQApp
             _tray = new NotifyIcon
             {
                 Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
-                Text = "CQ截图识别翻译三合一",
+                Text = "截图翻译",
                 ContextMenuStrip = menu,
                 Visible = true
             };

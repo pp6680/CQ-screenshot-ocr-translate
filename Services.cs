@@ -76,8 +76,8 @@ namespace CQApp
             {
                 using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
                 {
-                    if (AutoStart) key.SetValue("CQ截图识别翻译三合一", "\"" + Application.ExecutablePath + "\"");
-                    else key.DeleteValue("CQ截图识别翻译三合一", false);
+                    if (AutoStart) key.SetValue("截图翻译", "\"" + Application.ExecutablePath + "\"");
+                    else key.DeleteValue("截图翻译", false);
                 }
             }
             catch { }
