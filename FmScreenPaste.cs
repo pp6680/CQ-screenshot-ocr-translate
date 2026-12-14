@@ -24,13 +24,25 @@ namespace TrOCR
 			MouseMove += Form1_MouseMove;
 			MouseUp += Form1_MouseUp;
 			var size = img.Size;
-			MaximumSize = (MinimumSize = size);
 			Size = size;
+			TopMost = true;
+			ShowInTaskbar = false;
+			MouseWheel += Form_MouseWheel;
 			MouseDoubleClick += 双击_MouseDoubleClick;
 		}
 
 		private void Form_MouseWheel(object sender, MouseEventArgs e)
 		{
+			var factor = e.Delta > 0 ? 1.1 : 0.9;
+			var w = Math.Max(40, (int)(Width * factor));
+			var h = Math.Max(30, (int)(Height * factor));
+			Size = new Size(w, h);
+			Invalidate();
+		}
+
+		internal void ZoomForSelfTest(int delta)
+		{
+			Form_MouseWheel(this, new MouseEventArgs(MouseButtons.None, 0, 0, 0, delta));
 		}
 
 		private void RightCMS_Opening(object sender, CancelEventArgs e)
