@@ -45,6 +45,17 @@ jobs:
           if (Test-Path "$out\selftest-results.txt") { Get-Content "$out\selftest-results.txt" }
           if ($p.ExitCode -ne 0) { throw "selftest failed with exit code $($p.ExitCode)" }
 
+      - name: Diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "=== bin output ==="
+          Get-ChildItem "bin\x64\Release" | Select-Object Name, Length | Format-Table -AutoSize
+          foreach ($f in @("bin\x64\Release\Data\error.log","bin\x64\Release\Data\debug_log.txt","selftest-out\selftest-results.txt")) {
+            Write-Host "=== $f ==="
+            if (Test-Path $f) { Get-Content $f -Tail 60 } else { Write-Host "(not found)" }
+          }
+
       - name: Upload self test artifacts
         if: always()
         uses: actions/upload-artifact@v4
