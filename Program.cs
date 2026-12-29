@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace CQApp
@@ -20,11 +19,8 @@ namespace CQApp
             catch { try { SetProcessDPIAware(); } catch { } }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            foreach (var arg in args)
-            {
-                if (arg == "--selftest") return SelfTest.Run(args);
-            }
-            using (var mutex = new Mutex(true, "截图翻译", out bool created))
+            foreach (var arg in args) if (arg == "--selftest") return SelfTest.Run(args);
+            using (var mutex = new Mutex(true, "文字识别", out bool created))
             {
                 if (!created) return 0;
                 Application.Run(new TrayApp());
@@ -35,11 +31,8 @@ namespace CQApp
 
     public class TrayApp : ApplicationContext
     {
-        private const int IdScreenshot = 1;
         private const int IdOcr = 2;
-        private const int IdTranslate = 3;
         private const int WmHotkey = 0x0312;
-
         private readonly AppConfig _config;
         private readonly NotifyIcon _tray;
         private readonly HotkeyWindow _window;
@@ -48,11 +41,11 @@ namespace CQApp
 
         private class HotkeyWindow : NativeWindow
         {
-            public Action<int> OnHotkey;
+            public Action OnHotkey;
             public HotkeyWindow() { CreateHandle(new CreateParams()); }
             protected override void WndProc(ref Message m)
             {
-                if (m.Msg == WmHotkey && OnHotkey != null) OnHotkey(m.WParam.ToInt32());
+                if (m.Msg == WmHotkey && OnHotkey != null) OnHotkey();
                 base.WndProc(ref m);
             }
         }
@@ -60,28 +53,18 @@ namespace CQApp
         public TrayApp()
         {
             _config = AppConfig.Load();
-            _window = new HotkeyWindow();
-            _window.OnHotkey = id =>
-            {
-                if (id == IdScreenshot) DoScreenshot();
-                else if (id == IdOcr) DoOcr();
-                else if (id == IdTranslate) DoTranslate();
-            };
-            RegisterHotkeys();
-
+            _window = new HotkeyWindow { OnHotkey = DoOcr };
+            RegisterHotkey();
             var menu = new ContextMenuStrip();
-            menu.Items.Add("截图", null, (s, e) => DoScreenshot());
             menu.Items.Add("文字识别", null, (s, e) => DoOcr());
-            menu.Items.Add("翻译", null, (s, e) => DoTranslate());
             menu.Items.Add("显示主界面", null, (s, e) => ShowMain());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("设置", null, (s, e) => ShowSettings());
             menu.Items.Add("退出", null, (s, e) => ExitApp());
-
             _tray = new NotifyIcon
             {
-                Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
-                Text = "截图翻译",
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+                Text = "文字识别",
                 ContextMenuStrip = menu,
                 Visible = true
             };
@@ -89,32 +72,27 @@ namespace CQApp
             ShowMain();
         }
 
-        private void RegisterHotkeys()
-        {
-            HotkeyHelper.Register(_window.Handle, IdScreenshot, _config.ScreenshotHotkey);
-            HotkeyHelper.Register(_window.Handle, IdOcr, _config.OcrHotkey);
-            HotkeyHelper.Register(_window.Handle, IdTranslate, _config.TranslateHotkey);
-        }
+        private void RegisterHotkey() { HotkeyHelper.Register(_window.Handle, IdOcr, _config.OcrHotkey); }
 
         private void ShowMain()
         {
             if (_main == null || _main.IsDisposed)
-                _main = new MainForm(DoScreenshot, DoOcr, DoTranslate, ShowSettings);
+                _main = new MainForm(_config.OcrHotkey, DoOcr, ShowSettings);
+            _main.SetHotkeyText(_config.OcrHotkey);
             _main.Show();
             _main.Activate();
         }
 
         private void ShowSettings()
         {
-            HotkeyHelper.Unregister(_window.Handle, IdScreenshot);
             HotkeyHelper.Unregister(_window.Handle, IdOcr);
-            HotkeyHelper.Unregister(_window.Handle, IdTranslate);
             using (var form = new SettingsForm(_config))
             {
                 form.TopMost = true;
                 form.ShowDialog();
             }
-            RegisterHotkeys();
+            RegisterHotkey();
+            if (_main != null && !_main.IsDisposed) _main.SetHotkeyText(_config.OcrHotkey);
         }
 
         private void ExitApp()
@@ -124,79 +102,29 @@ namespace CQApp
             ExitThread();
         }
 
-        private bool TryCapture(out Bitmap image, out Point location)
-        {
-            image = null;
-            location = Point.Empty;
-            using (var form = new CaptureForm())
-            {
-                if (form.ShowDialog() != DialogResult.OK || form.ResultImage == null) return false;
-                image = form.ResultImage;
-                location = form.ResultLocation;
-                return true;
-            }
-        }
-
-        public void DoScreenshot()
-        {
-            if (_busy) return;
-            _busy = true;
-            try
-            {
-                using (var form = new CaptureForm(true))
-                {
-                    if (form.ShowDialog() != DialogResult.OK || form.ResultImage == null) return;
-                    var image = form.ResultImage;
-                    if (form.ResultAction == "复制") Clipboard.SetImage(image);
-                    else if (form.ResultAction == "保存") PinForm.SaveImage(image);
-                    else if (form.ResultAction == "钉在屏幕上") new PinForm(new Bitmap(image), form.ResultLocation).Show();
-                }
-            }
-            catch (Exception ex) { MessageBox.Show("截图失败：" + ex.Message, "提示"); }
-            finally { _busy = false; }
-        }
-
         public async void DoOcr()
         {
             if (_busy) return;
             _busy = true;
             try
             {
-                Bitmap image; Point location;
-                if (!TryCapture(out image, out location)) return;
-                var lines = await OcrService.RecognizeAsync(image);
-                var texts = new List<string>();
-                foreach (var line in lines) texts.Add(line.Text);
-                var text = texts.Count > 0 ? string.Join("\r\n", texts) : "未识别到文字";
-                new OcrResultForm(text).Show();
+                if (_main != null && _main.Visible) _main.Hide();
+                Bitmap image;
+                using (var form = new CaptureForm())
+                {
+                    if (form.ShowDialog() != DialogResult.OK || form.ResultImage == null) return;
+                    image = form.ResultImage;
+                }
+                using (image)
+                {
+                    var lines = await OcrService.RecognizeAsync(image);
+                    var texts = new List<string>();
+                    foreach (var line in lines) texts.Add(line.Text);
+                    var text = texts.Count > 0 ? string.Join("\r\n", texts) : "未识别到文字";
+                    new OcrResultForm(text).Show();
+                }
             }
             catch (Exception ex) { MessageBox.Show("文字识别失败：" + ex.Message, "提示"); }
-            finally { _busy = false; }
-        }
-
-        public async void DoTranslate()
-        {
-            if (_busy) return;
-            _busy = true;
-            try
-            {
-                Bitmap image; Point location;
-                if (!TryCapture(out image, out location)) return;
-                var lines = await OcrService.RecognizeAsync(image);
-                if (lines.Count == 0)
-                {
-                    MessageBox.Show("未识别到文字", "提示");
-                    return;
-                }
-                var items = new List<Tuple<RectangleF, string>>();
-                foreach (var line in lines)
-                {
-                    var translated = await TranslateService.TranslateAsync(line.Text, _config.TargetLang);
-                    items.Add(Tuple.Create(line.Rect, translated));
-                }
-                new OverlayForm(image, location, items).Show();
-            }
-            catch (Exception ex) { MessageBox.Show("翻译失败：" + ex.Message, "提示"); }
             finally { _busy = false; }
         }
     }

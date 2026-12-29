@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net472</TargetFramework>
-    <AssemblyName>截图翻译</AssemblyName>
+    <AssemblyName>文字识别</AssemblyName>
     <RootNamespace>CQApp</RootNamespace>
     <LangVersion>7.3</LangVersion>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
