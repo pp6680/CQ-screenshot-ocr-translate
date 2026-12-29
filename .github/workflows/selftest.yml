@@ -49,6 +49,8 @@ jobs:
           Copy-Item "bin/Release/net472/文字识别.exe" package/
           Copy-Item "bin/Release/net472/文字识别.exe.config" package/ -ErrorAction SilentlyContinue
           Copy-Item "bin/Release/net472/tesseract" package/ -Recurse
+          Copy-Item "bin/Release/net472/ShareX.HelpersLib.dll" package/
+          Copy-Item "bin/Release/net472/ShareX.ScreenCaptureLib.dll" package/
           Compress-Archive -Path package/* -DestinationPath "文字识别.zip" -Force
           $f = Get-Item "文字识别.zip"
           $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
