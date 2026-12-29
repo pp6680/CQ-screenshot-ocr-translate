@@ -19,7 +19,7 @@ namespace CQApp
             System.Drawing.Point point;
             System.Drawing.Rectangle[] buildRects;
             var image = RegionCaptureTasks.GetRegionImage_Mo(options, out modeFlag, out point, out buildRects);
-            return image;
+            return image as Bitmap;
         }
     }
 }
