@@ -4,10 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Windows.Foundation;
@@ -20,17 +18,13 @@ namespace CQApp
 {
     public class AppConfig
     {
-        public string ScreenshotHotkey = "F1";
         public string OcrHotkey = "F4";
-        public string TranslateHotkey = "Ctrl+Alt+D";
-        public string TargetLang = "zh-CN";
-        public bool AutoStart = false;
 
         private static string FilePath
         {
             get
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CQ截图识别翻译三合一");
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "文字识别");
                 Directory.CreateDirectory(dir);
                 return Path.Combine(dir, "config.txt");
             }
@@ -49,11 +43,7 @@ namespace CQApp
                         if (i <= 0) continue;
                         var k = line.Substring(0, i).Trim();
                         var v = line.Substring(i + 1).Trim();
-                        if (k == "ScreenshotHotkey" && v.Length > 0) c.ScreenshotHotkey = v;
-                        else if (k == "OcrHotkey" && v.Length > 0) c.OcrHotkey = v;
-                        else if (k == "TranslateHotkey" && v.Length > 0) c.TranslateHotkey = v;
-                        else if (k == "TargetLang" && v.Length > 0) c.TargetLang = v;
-                        else if (k == "AutoStart") c.AutoStart = v == "1";
+                        if (k == "OcrHotkey" && v.Length > 0) c.OcrHotkey = v;
                     }
                 }
             }
@@ -63,21 +53,16 @@ namespace CQApp
 
         public void Save()
         {
-            var lines = new[]
-            {
-                "ScreenshotHotkey=" + ScreenshotHotkey,
-                "OcrHotkey=" + OcrHotkey,
-                "TranslateHotkey=" + TranslateHotkey,
-                "TargetLang=" + TargetLang,
-                "AutoStart=" + (AutoStart ? "1" : "0")
-            };
-            File.WriteAllLines(FilePath, lines, Encoding.UTF8);
+            File.WriteAllLines(FilePath, new[] { "OcrHotkey=" + OcrHotkey }, Encoding.UTF8);
             try
             {
                 using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
                 {
-                    if (AutoStart) key.SetValue("截图翻译", "\"" + Application.ExecutablePath + "\"");
-                    else key.DeleteValue("截图翻译", false);
+                    if (key != null)
+                    {
+                        key.DeleteValue("文字识别", false);
+                        key.DeleteValue("截图翻译", false);
+                    }
                 }
             }
             catch { }
@@ -177,7 +162,7 @@ namespace CQApp
                 var psi = new ProcessStartInfo
                 {
                     FileName = exe,
-                    Arguments = "\"" + temp + "\" stdout --tessdata-dir \"" + tessdata + "\" -l chi_sim+eng+por --psm 6 -c tessedit_create_tsv=1",
+                    Arguments = "\"" + temp + "\" stdout --tessdata-dir \"" + tessdata + "\" -l chi_sim+chi_tra+eng+por+spa+jpn+kor --psm 6 -c tessedit_create_tsv=1",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -243,7 +228,7 @@ namespace CQApp
         {
             var bitmap = await ToSoftwareBitmapAsync(image);
             var engines = new List<OcrEngine>();
-            foreach (var tag in new[] { "zh-Hans-CN", "pt-BR", "en-US", "ja", "ko" })
+            foreach (var tag in new[] { "zh-Hans-CN", "zh-Hant-TW", "pt-BR", "en-US", "es-ES", "ja", "ko", "fr-FR", "de-DE", "ru-RU" })
             {
                 try
                 {
@@ -307,131 +292,6 @@ namespace CQApp
                 var decoder = await ToTask(BitmapDecoder.CreateAsync(stream));
                 return await ToTask(decoder.GetSoftwareBitmapAsync());
             }
-        }
-    }
-
-    public static class TranslateService
-    {
-        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-
-        static TranslateService()
-        {
-            Http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-        }
-
-        public static async Task<string> TranslateAsync(string text, string targetLang)
-        {
-            try
-            {
-                var r = await GoogleAsync(text, targetLang);
-                if (!string.IsNullOrWhiteSpace(r)) return r;
-            }
-            catch { }
-            try
-            {
-                var r = await BingAsync(text, targetLang);
-                if (!string.IsNullOrWhiteSpace(r)) return r;
-            }
-            catch { }
-            return await MyMemoryAsync(text, targetLang);
-        }
-
-        private static async Task<string> GoogleAsync(string text, string targetLang)
-        {
-            var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
-                + Uri.EscapeDataString(targetLang) + "&dt=t&q=" + Uri.EscapeDataString(text);
-            var json = await Http.GetStringAsync(url);
-            var sb = new StringBuilder();
-            // Only parse the first translation array: [[["译文","原文",...],...],...]
-            // A loose regex also matches later metadata arrays and adds stray text.
-            int i = json.IndexOf("[[[", StringComparison.Ordinal);
-            if (i < 0) return "";
-            i += 2; // at first segment [
-            while (i < json.Length && json[i] == '[')
-            {
-                int j = i + 1;
-                if (j >= json.Length || json[j] != '"') break;
-                string seg = ReadJsonString(json, ref j);
-                if (seg == null) break;
-                sb.Append(seg);
-                // skip to closing ] of this segment, respecting strings
-                bool inStr = false, esc = false;
-                while (j < json.Length)
-                {
-                    char c = json[j++];
-                    if (esc) { esc = false; continue; }
-                    if (c == '\\' && inStr) { esc = true; continue; }
-                    if (c == '"') inStr = !inStr;
-                    else if (c == ']' && !inStr) break;
-                }
-                if (j < json.Length && json[j] == ',') { i = j + 1; continue; }
-                break;
-            }
-            return sb.ToString();
-        }
-
-        private static string ReadJsonString(string json, ref int pos)
-        {
-            // pos at opening quote; advances past closing quote
-            if (pos >= json.Length || json[pos] != '"') return null;
-            var sb = new StringBuilder();
-            pos++;
-            while (pos < json.Length)
-            {
-                char c = json[pos++];
-                if (c == '"') return sb.ToString();
-                if (c == '\\' && pos < json.Length)
-                {
-                    char e = json[pos++];
-                    if (e == 'n') sb.Append('\n');
-                    else if (e == 't') sb.Append('\t');
-                    else if (e == 'r') sb.Append('\r');
-                    else if (e == 'u' && pos + 4 <= json.Length)
-                    {
-                        int code;
-                        if (int.TryParse(json.Substring(pos, 4), System.Globalization.NumberStyles.HexNumber, null, out code))
-                            sb.Append((char)code);
-                        pos += 4;
-                    }
-                    else sb.Append(e);
-                }
-                else sb.Append(c);
-            }
-            return null;
-        }
-
-        private static async Task<string> BingAsync(string text, string targetLang)
-        {
-            var to = targetLang == "zh-CN" ? "zh-Hans" : targetLang == "zh-TW" ? "zh-Hant" : targetLang;
-            var token = await Http.GetStringAsync("https://edge.microsoft.com/translate/auth");
-            var body = "[{\"Text\":" + ToJsonString(text) + "}]";
-            using (var req = new HttpRequestMessage(HttpMethod.Post,
-                "https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to=" + Uri.EscapeDataString(to)))
-            {
-                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token.Trim());
-                req.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                var resp = await Http.SendAsync(req);
-                var json = await resp.Content.ReadAsStringAsync();
-                var m = Regex.Match(json, "\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
-                if (m.Success) return Regex.Unescape(m.Groups[1].Value);
-                throw new Exception("必应翻译无结果");
-            }
-        }
-
-        private static async Task<string> MyMemoryAsync(string text, string targetLang)
-        {
-            var to = targetLang == "zh-CN" ? "zh-CN" : targetLang == "zh-TW" ? "zh-TW" : targetLang;
-            var url = "https://api.mymemory.translated.net/get?q=" + Uri.EscapeDataString(text)
-                + "&langpair=" + Uri.EscapeDataString("autodetect|" + to);
-            var json = await Http.GetStringAsync(url);
-            var m = Regex.Match(json, "\"translatedText\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
-            if (m.Success) return Regex.Unescape(m.Groups[1].Value);
-            throw new Exception("免费翻译无结果");
-        }
-
-        private static string ToJsonString(string s)
-        {
-            return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
         }
     }
 }
