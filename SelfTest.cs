@@ -107,17 +107,11 @@ namespace CQApp
                 return "900x320";
             });
 
-            Check("框选层等于虚拟屏不放大", () =>
+            Check("框选使用ShareX截图库", () =>
             {
-                using (var cap = new CaptureForm())
-                {
-                    cap.Show();
-                    Pump(300);
-                    var vs = SystemInformation.VirtualScreen;
-                    Assert(cap.Bounds == vs, "框选层尺寸不对 " + cap.Bounds + " vs " + vs);
-                    cap.Close();
-                }
-                return "框选层等于虚拟屏";
+                var type = typeof(ShareX.ScreenCaptureLib.RegionCaptureTasks);
+                Assert(type.GetMethod("GetRegionImage_Mo") != null, "ShareX 框选方法缺失");
+                return "天若同款 ShareX 框选";
             });
 
             Check("文字识别英文和葡语", () =>

@@ -10,13 +10,11 @@ namespace CQApp
     internal static class Program
     {
         [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
-        [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 
         [STAThread]
         private static int Main(string[] args)
         {
-            try { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
-            catch { try { SetProcessDPIAware(); } catch { } }
+            try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             foreach (var arg in args) if (arg == "--selftest") return SelfTest.Run(args);
@@ -109,12 +107,9 @@ namespace CQApp
             try
             {
                 if (_main != null && _main.Visible) _main.Hide();
-                Bitmap image;
-                using (var form = new CaptureForm())
-                {
-                    if (form.ShowDialog() != DialogResult.OK || form.ResultImage == null) return;
-                    image = form.ResultImage;
-                }
+                System.Threading.Thread.Sleep(100);
+                var image = RegionCapture.Capture();
+                if (image == null) return;
                 using (image)
                 {
                     var lines = await OcrService.RecognizeAsync(image);
